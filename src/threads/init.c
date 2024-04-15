@@ -71,6 +71,7 @@ static void locate_block_device (enum block_type, const char *name);
 #endif
 
 int pintos_init (void) NO_RETURN;
+static void read_line (char command_line[], size_t);
 
 /** Pintos main entry point. */
 int
@@ -134,6 +135,21 @@ pintos_init (void)
     run_actions (argv);
   } else {
     // TODO: no command line passed to kernel. Run interactively 
+    printf("Beginning shell\n");
+    while (true) {
+      char command[80];
+
+      printf("CSE134> ");
+      read_line(command, sizeof command);
+      if (strcmp(command, "exit") == 0){
+        break;
+      } else if (strcmp(command, "whoami") == 0){
+        printf("manjosep\n");
+      } else {
+        printf("Invalid command\n");
+      }
+    }
+    printf("Shell exiting\n");
   }
 
   /* Finish up. */
@@ -141,6 +157,30 @@ pintos_init (void)
   thread_exit ();
 }
 
+
+static void read_line(char command_line[], size_t size){
+  char *curr_pos = command_line;
+  while (true) {
+    char c = input_getc();
+    switch (c){
+      case '\n':
+        *curr_pos = '\0';
+        putchar('\n');
+        return;
+      case '\r':
+        *curr_pos = '\0';
+        putchar('\n');
+        return;
+      default:
+        if (curr_pos < command_line+size-1){
+          putchar(c);
+          *curr_pos = c;
+          curr_pos += 1;
+        }
+        break;
+    }
+  }
+}
 /** Clear the "BSS", a segment that should be initialized to
    zeros.  It isn't actually stored on disk or zeroed by the
    kernel loader, so we have to zero it ourselves.
