@@ -11,6 +11,8 @@
 #include "threads/switch.h"
 #include "threads/synch.h"
 #include "threads/vaddr.h"
+#include "devices/timer.h"
+#include <inttypes.h>
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -27,6 +29,8 @@ static struct list ready_list;
 /** List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
 static struct list all_list;
+
+static struct list sleep_list;
 
 /** Idle thread. */
 static struct thread *idle_thread;
@@ -92,6 +96,7 @@ thread_init (void)
   lock_init (&tid_lock);
   list_init (&ready_list);
   list_init (&all_list);
+  list_init(&sleep_list);
 
   /* Set up a thread structure for the running thread. */
   initial_thread = running_thread ();
@@ -133,6 +138,22 @@ thread_tick (void)
 #endif
   else
     kernel_ticks++;
+
+  enum intr_level old_level = intr_disable();
+
+  struct list_elem *curr_elem = list_begin(&sleep_list);
+  int64_t curr_ticks = timer_ticks();
+  while (!list_empty(&sleep_list) && curr_elem != list_tail(&sleep_list)){
+    struct sleep_node *node = list_entry(curr_elem, struct sleep_node, sleep_elem);
+    if (curr_ticks >= node->thread_wakeup_tick){
+      sema_up(&node->thread_elem->thread_sem);
+      curr_elem = list_remove(curr_elem);
+    } else {
+      break;
+    }
+  }
+  
+  intr_set_level(old_level);
 
   /* Enforce preemption. */
   if (++thread_ticks >= TIME_SLICE)
@@ -314,6 +335,26 @@ thread_yield (void)
   intr_set_level (old_level);
 }
 
+bool compare_elems(const struct list_elem *to_insert_elem, const struct list_elem *curr_thread_elem, void *aux){
+  struct sleep_node *to_insert_thread = list_entry(to_insert_elem, struct sleep_node, sleep_elem);
+  struct sleep_node *curr_thread = list_entry(curr_thread_elem, struct sleep_node, sleep_elem);
+  return curr_thread->thread_wakeup_tick > to_insert_thread->thread_wakeup_tick;
+}
+
+void thread_sleep(int64_t ticks){
+  enum intr_level old_level = intr_disable();
+
+  struct thread *curr = thread_current();
+  struct sleep_node sleep_item;
+  sleep_item.thread_elem = curr;
+  
+  sleep_item.thread_wakeup_tick = ticks;
+  list_insert_ordered(&sleep_list, &sleep_item.sleep_elem, compare_elems, NULL);
+
+  intr_set_level(old_level);
+  sema_down(&curr->thread_sem);
+}
+
 /** Invoke function 'func' on all threads, passing along 'aux'.
    This function must be called with interrupts off. */
 void
@@ -463,6 +504,7 @@ init_thread (struct thread *t, const char *name, int priority)
   t->stack = (uint8_t *) t + PGSIZE;
   t->priority = priority;
   t->magic = THREAD_MAGIC;
+  sema_init(&t->thread_sem, 0);
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);
