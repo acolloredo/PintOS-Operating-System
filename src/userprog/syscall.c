@@ -6,8 +6,10 @@
 // #include "lib/esp_stack.c"
 #include "filesys/file.h"
 #include "lib/string.h"
+#include "lib/kernel/console.h"
 
-static void syscall_handler(struct intr_frame *);
+static void
+syscall_handler(struct intr_frame *);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {
@@ -34,7 +36,7 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size)
   unsigned char *dst = dst_;
 
   ASSERT(esp != NULL || size == 0);
-  ASSERT(dst != NULL || size == 0);
+  // ASSERT(dst != NULL || size == 0);
 
   while (size-- > 0)
   {
@@ -100,24 +102,24 @@ syscall_handler(struct intr_frame *f)
 
   // char test_char = 'm';
   // push_gen(f, &test_char, sizeof test_char);
-  printf("before push esp is at: %p\n", f->esp);
-  char name[] = "mathew";
-  push_str(f, name);
-  printf("after mathew push esp is at: %p\n", f->esp);
-  hex_dump(0, f->esp, 20, true);
-  char *mathew_ptr = (char *)f->esp;
-  printf("mathew_ptr: %p\n", (void *)mathew_ptr);
-  push_gen(f, mathew_ptr, sizeof(mathew_ptr));
-  printf("after mathew ptr push esp is at: %p\n", f->esp);
-  hex_dump(0, f->esp, 20, true);
+  // printf("before push esp is at: %p\n", f->esp);
+  // char name[] = "mathew";
+  // push_str(f, name);
+  // printf("after mathew push esp is at: %p\n", f->esp);
+  // hex_dump(0, f->esp, 20, true);
+  // char *mathew_ptr = (char *)f->esp;
+  // printf("mathew_ptr: %p\n", (void *)mathew_ptr);
+  // push_gen(f, mathew_ptr, sizeof(mathew_ptr));
+  // printf("after mathew ptr push esp is at: %p\n", f->esp);
+  // hex_dump(0, f->esp, 20, true);
 
-  // set to some temp value
-  void *pop_mathew_ptr = &mathew_ptr;
-  printf("pop_mathew_pointer is currently %p before pop\n", pop_mathew_ptr);
-  pop_mathew_ptr = pop_gen(f, pop_mathew_ptr, sizeof(void *));
-  printf("mather_ptr popped from stack is: %p\n", pop_mathew_ptr);
-  printf("after mathew ptr popped esp is at: %p\n", f->esp);
-  hex_dump(0, f->esp, 20, true);
+  // // set to some temp value
+  // void *pop_mathew_ptr = &mathew_ptr;
+  // printf("pop_mathew_pointer is currently %p before pop\n", pop_mathew_ptr);
+  // pop_mathew_ptr = pop_gen(f, pop_mathew_ptr, sizeof(void *));
+  // printf("mather_ptr popped from stack is: %p\n", pop_mathew_ptr);
+  // printf("after mathew ptr popped esp is at: %p\n", f->esp);
+  // hex_dump(0, f->esp, 20, true);
 
   // char mathew[] = "xxxxxx";
   // pop_str(f, mathew);
@@ -146,14 +148,8 @@ syscall_handler(struct intr_frame *f)
   // printf("SO HELP ME %d\n", *test);
 
   int sys_call_num = 0;
-  // char *mathew = pop_gen(f, &sys_call_num, sizeof sys_call_num); // NEED TO TEST PUSHING STRINGS
-
-  // push_str(f, char_out);
-  // printf("this should be mathew: %sasd\n", mathew);
-  // sys_call_num = *((int *) pop_gen_2(f, sizeof sys_call_num));
-
-  // struct file *file_p;
-  // pop_gen(f, &file_p, sizeof file_p);
+  printf("i am the current esp: %p\n", f->esp);
+  pop_gen(f, &sys_call_num, sizeof sys_call_num);
   struct file *file_p;
   void *buffer_p;
   off_t size;
@@ -164,9 +160,17 @@ syscall_handler(struct intr_frame *f)
     /* code */
     printf("I AM WRITING\n");
 
-    // pop_gen(f, &file_p, sizeof file_p); // TODO CONCERN
-    // pop_gen(f, &buffer_p, sizeof buffer_p); // TODO CONCERN
-    // pop_gen(f, &size, sizeof size);
+    pop_gen(f, &file_p, sizeof file_p);     // TODO CONCERN
+    pop_gen(f, &buffer_p, sizeof buffer_p); // TODO CONCERN
+    pop_gen(f, &size, sizeof size);
+    if (file_p == 1)
+    {
+      putbuf(buffer_p, size);
+    }
+    else
+    {
+      file_write
+    }
     break;
 
   default:
