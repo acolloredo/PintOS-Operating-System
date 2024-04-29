@@ -81,12 +81,21 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size){
 
   ASSERT(esp != NULL || size == 0);
   ASSERT(dst != NULL || size == 0);
+  
+  // char *tmp = "aaaaaa";
+  // strlcpy(tmp, esp_, size);
+  // *dst = *tmp;
 
   while (size-- > 0){
+  //   // *esp++;
+  //   // *dst = 'a';
+  //   // strncpy(tmp, esp, size);
+  //   // *dst++;
     *dst++ = *esp++;
-    break;
-    // *esp++ = *dst++;
+    // break;
+  //   // *esp++ = *dst++;
   }
+  // printf("TMP VAR%s\n", tmp);
 
   return esp;
 }
@@ -105,7 +114,14 @@ int int_input = 10;
 push_gen(f, &int_input, sizeof int_input)
 */
 
-void pop_gen(struct intr_frame *frame, void *dst, size_t size){
+void *pop_gen(struct intr_frame *frame, void *dst, size_t size){
+  char *pointer = memcpy_pop(frame->esp, dst, size);
+  frame->esp += size;
+  return pointer;
+}
+
+void pop_str(struct intr_frame *frame, void *dst){
+  size_t size = strlen(dst);
   memcpy_pop(frame->esp, dst, size);
   frame->esp += size;
 }
@@ -139,21 +155,40 @@ syscall_handler (struct intr_frame *f UNUSED)
 
   // char test_char = 'm';
   // push_gen(f, &test_char, sizeof test_char);
-  char *name = "mathew";
+  char name[] = "mathew";
   push_str(f, name);
   hex_dump(0, f->esp, 20, true);
-  char *char_out = "xxxxxx";
+  char mathew[] = "xxxxxx";
+  pop_str(f, mathew);
+  char xxxxxx[] = "xxxxxx";
+  push_str(f, xxxxxx);
+  hex_dump(0, f->esp, 20, true);
+  printf("THIS IS MATHEW %sasd\n", mathew);
+  // memcpy(mathew, f->esp, strlen(mathew));
+  // printf("this should be mathew: %sasd\n", mathew);
+  // char *xxxxxx = "xxxxxx";
+  // push_str(f, xxxxxx);
+  // hex_dump(0, f->esp, 20, true);
+  // printf("this should be mathew: %sasd\n", mathew);
+  // mathew = pop_gen(f, &mathew, strlen(mathew))
+  // char *char_out = "xxxxxx";
+  // char *esp_tmp = f->esp;
+  // printf("ESP WITH MATHEW %sasdasd\n", esp_tmp);
   // char *char_esp = (f->esp);
   // printf("CHAR ESP %c\n", *char_esp);
-  size_t test_size = strlen(char_out);
+  // size_t test_size = strlen(char_out);
   // pop_gen(f, char_out, strlen(char_out));
   // printf("THIS IS CHAR OUT %s\n", char_out);
+  // hex_dump(0, f->esp, 20, true);
 
-  int *test = (f->esp);
-  printf("SO HELP ME %d\n", *test);
+  // int *test = (f->esp);
+  // printf("SO HELP ME %d\n", *test);
 
   int sys_call_num = 0;
-  // pop_gen(f, &sys_call_num, sizeof sys_call_num); // NEED TO TEST PUSHING STRINGS
+  // char *mathew = pop_gen(f, &sys_call_num, sizeof sys_call_num); // NEED TO TEST PUSHING STRINGS
+  
+  // push_str(f, char_out);
+  // printf("this should be mathew: %sasd\n", mathew);
   // sys_call_num = *((int *) pop_gen_2(f, sizeof sys_call_num));
 
   
