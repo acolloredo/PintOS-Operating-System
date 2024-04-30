@@ -2,6 +2,7 @@
 #include <debug.h>
 #include "filesys/inode.h"
 #include "threads/malloc.h"
+#include "threads/synch.h"
 
 /** An open file. */
 struct file 
@@ -9,6 +10,8 @@ struct file
     struct inode *inode;        /**< File's inode. */
     off_t pos;                  /**< Current position. */
     bool deny_write;            /**< Has file_deny_write() been called? */
+    // TODO DO I JUST ADD THE LOCK HERE
+    struct lock file_lock;
   };
 
 /** Opens a file for the given INODE, of which it takes ownership,
@@ -23,6 +26,7 @@ file_open (struct inode *inode)
       file->inode = inode;
       file->pos = 0;
       file->deny_write = false;
+      lock_init(&file->file_lock);
       return file;
     }
   else
@@ -47,8 +51,10 @@ file_close (struct file *file)
 {
   if (file != NULL)
     {
+      lock_acquire(&file->file_lock);
       file_allow_write (file);
       inode_close (file->inode);
+      lock_release(&file->file_lock);
       free (file); 
     }
 }
@@ -57,7 +63,10 @@ file_close (struct file *file)
 struct inode *
 file_get_inode (struct file *file) 
 {
-  return file->inode;
+  lock_acquire(&file->file_lock);
+  struct inode *output = file->inode;
+  lock_release(&file->file_lock);
+  return output;
 }
 
 /** Reads SIZE bytes from FILE into BUFFER,
@@ -68,8 +77,10 @@ file_get_inode (struct file *file)
 off_t
 file_read (struct file *file, void *buffer, off_t size) 
 {
+  lock_acquire(&file->file_lock);
   off_t bytes_read = inode_read_at (file->inode, buffer, size, file->pos);
   file->pos += bytes_read;
+  lock_release(&file->file_lock);
   return bytes_read;
 }
 
@@ -81,7 +92,10 @@ file_read (struct file *file, void *buffer, off_t size)
 off_t
 file_read_at (struct file *file, void *buffer, off_t size, off_t file_ofs) 
 {
-  return inode_read_at (file->inode, buffer, size, file_ofs);
+  lock_acquire(&file->file_lock);
+  off_t output = inode_read_at (file->inode, buffer, size, file_ofs);
+  lock_release(&file->file_lock);
+  return output;
 }
 
 /** Writes SIZE bytes from BUFFER into FILE,
@@ -94,8 +108,10 @@ file_read_at (struct file *file, void *buffer, off_t size, off_t file_ofs)
 off_t
 file_write (struct file *file, const void *buffer, off_t size) 
 {
+  lock_acquire(&file->file_lock);
   off_t bytes_written = inode_write_at (file->inode, buffer, size, file->pos);
   file->pos += bytes_written;
+  lock_release(&file->file_lock);
   return bytes_written;
 }
 
@@ -110,7 +126,10 @@ off_t
 file_write_at (struct file *file, const void *buffer, off_t size,
                off_t file_ofs) 
 {
-  return inode_write_at (file->inode, buffer, size, file_ofs);
+  lock_acquire(&file->file_lock);
+  off_t output = inode_write_at (file->inode, buffer, size, file_ofs);
+  lock_release(&file->file_lock);
+  return output;
 }
 
 /** Prevents write operations on FILE's underlying inode
@@ -119,11 +138,13 @@ void
 file_deny_write (struct file *file) 
 {
   ASSERT (file != NULL);
+  lock_acquire(&file->file_lock);
   if (!file->deny_write) 
     {
       file->deny_write = true;
       inode_deny_write (file->inode);
     }
+  lock_release(&file->file_lock);
 }
 
 /** Re-enables write operations on FILE's underlying inode.
@@ -133,11 +154,13 @@ void
 file_allow_write (struct file *file) 
 {
   ASSERT (file != NULL);
+  lock_acquire(&file->file_lock);
   if (file->deny_write) 
     {
       file->deny_write = false;
       inode_allow_write (file->inode);
     }
+  lock_release(&file->file_lock);
 }
 
 /** Returns the size of FILE in bytes. */
@@ -145,7 +168,10 @@ off_t
 file_length (struct file *file) 
 {
   ASSERT (file != NULL);
-  return inode_length (file->inode);
+  lock_acquire(&file->file_lock);
+  off_t output = inode_length (file->inode);
+  lock_release(&file->file_lock);
+  return output;
 }
 
 /** Sets the current position in FILE to NEW_POS bytes from the
@@ -155,7 +181,9 @@ file_seek (struct file *file, off_t new_pos)
 {
   ASSERT (file != NULL);
   ASSERT (new_pos >= 0);
+  lock_acquire(&file->file_lock);
   file->pos = new_pos;
+  lock_release(&file->file_lock);
 }
 
 /** Returns the current position in FILE as a byte offset from the
@@ -164,5 +192,8 @@ off_t
 file_tell (struct file *file) 
 {
   ASSERT (file != NULL);
-  return file->pos;
+  lock_acquire(&file->file_lock);
+  off_t output = file->pos;
+  lock_release(&file->file_lock);
+  return output;
 }
