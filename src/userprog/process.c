@@ -24,10 +24,12 @@
 
 static thread_func start_process NO_RETURN;
 static bool load(const char *cmdline, void (**eip)(void), void **esp);
+// Maybe put in setup stack
+void push_addr_to_list(void **esp);
 
 /** List Element struct to store the addresses of each of
     our elements of argv as they are pushed to our stack. */
-struct pointer_elem
+struct addr_pointer
 {
   void *addr;
   struct list_elem addr_elem;
@@ -460,19 +462,39 @@ setup_stack(void **esp, const char *file_name)
       command_copy = buffer;
       int argc = 0;
 
+      // Initialize the list for argv addresses
+      list_init(&addr_list);
+      printf("ADDR LIST LENGTH AFTER INIT: %lu\n", list_size(&addr_list));
+
       // Need to get the command name to load somewhere
 
       char *token, *save_ptr;
       for (token = strtok_r(command_copy, " ", &save_ptr); token != NULL;
            token = strtok_r(NULL, " ", &save_ptr))
       {
-        printf("\nesp addr before stack push argv[%d]: %p\n", argc, *esp);
+        // printf("\nesp addr before stack push argv[%d]: %p\n", argc, *esp);
         push_str(esp, token);
         printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
         argc++;
+
+        push_addr_to_list(esp);
       }
       printf("STACK: %s\n", (char *)*esp);
       hex_dump(0, *esp, 50, true);
+      printf("ADDR LIST LENGTH AFTER ALL PUSHES: %lu", list_size(&addr_list));
+
+      // iterate through our list and push a NULL pointer and then all of our addresses to the stack
+      enum intr_level old_level = intr_disable();
+      struct list_elem *e;
+      int count = 0;
+      for (e = list_begin(&addr_list); e != list_end(&addr_list);
+           e = list_next(e))
+      {
+        struct addr_pointer *arg_addr = list_entry(e, struct addr_pointer, addr_elem);
+        printf("ADDRESS AT COUNT %d IS %p\n", count, (void *)arg_addr->addr);
+        count++;
+      }
+      intr_set_level(old_level);
     }
     else
     {
@@ -483,7 +505,17 @@ setup_stack(void **esp, const char *file_name)
   return success;
 }
 
-/** Adds a mapping from user virtual address UPAGE to kernel
+void push_addr_to_list(void **esp)
+{
+  enum intr_level old_level = intr_disable();
+  struct addr_pointer arg_addr;
+  arg_addr.addr = *esp;
+  list_push_back(&addr_list, &arg_addr.addr_elem);
+  printf("--- ADDR LIST LENGTH AFTER PUSH: %lu\n", list_size(&addr_list));
+  intr_set_level(old_level);
+}
+
+/** Adds a mapping from user virtu5al address UPAGE to kernel
    virtual address KPAGE to the page table.
    If WRITABLE is true, the user process may modify the page;
    otherwise, it is read-only.
