@@ -25,7 +25,6 @@
 
 static thread_func start_process NO_RETURN;
 static bool load(const char *cmdline, void (**eip)(void), void **esp);
-char *add_args_to_stack(void **esp, const char *file_name);
 
 /** Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -201,6 +200,7 @@ struct Elf32_Phdr
 #define PF_R 4 /**< Readable. */
 
 static bool setup_stack(void **esp);
+char *add_args_to_stack(void **esp, const char *file_name);
 static bool validate_segment(const struct Elf32_Phdr *, struct file *);
 static bool load_segment(struct file *file, off_t ofs, uint8_t *upage,
                          uint32_t read_bytes, uint32_t zero_bytes,
@@ -494,7 +494,6 @@ char *add_args_to_stack(void **esp, const char *file_name)
       seen_file_name = true;
     }
     push_str(esp, token);
-    printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
     addrs[argc] = *esp;
     argc++;
     if (argc >= MAX_ARG_NUM)
@@ -504,16 +503,11 @@ char *add_args_to_stack(void **esp, const char *file_name)
     }
     count += strlen(token) + 1;
   }
-  printf("STACK: %s\n", (char *)*esp);
-  hex_dump(0, *esp, 20, true);
 
   // Get the alignment to next multiple of 4
   size_t alignment = 4 - (count % 4);
-  printf("alignment offset: %lu\n", alignment);
-  printf("count: %d\n", count);
   if (alignment > 0)
   {
-    printf("alignment offset: %lu\n", alignment);
     push_gen(esp, &null_spacer, alignment);
   }
 
@@ -521,7 +515,6 @@ char *add_args_to_stack(void **esp, const char *file_name)
   push_gen(esp, &null_spacer, sizeof(void *));
   for (int i = 0; i < argc; i++)
   {
-    printf("POINTER TO ARGV[%d]: %p\n", argc - i - 1, addrs[argc - i - 1]);
     // Push the pointers to the argv strings
     push_gen(esp, &addrs[argc - i - 1], sizeof(char *));
   }
@@ -531,7 +524,6 @@ char *add_args_to_stack(void **esp, const char *file_name)
 
   // Pushing fake return address
   push_gen(esp, &null_spacer, sizeof(void *));
-  hex_dump(0, *esp, 40, true);
 
   return parsed_file_name;
 }
