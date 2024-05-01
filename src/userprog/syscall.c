@@ -12,7 +12,6 @@ static void syscall_handler(struct intr_frame *);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {
-  printf("MEMCPY SRC: %p\n", src_);
   unsigned char *esp = esp_;
   const unsigned char *src = src_;
 

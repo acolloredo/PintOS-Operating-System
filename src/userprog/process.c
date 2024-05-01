@@ -494,6 +494,7 @@ char *add_args_to_stack(void **esp, const char *file_name)
       seen_file_name = true;
     }
     push_str(esp, token);
+    // printf("\nPUSHING ARGV[%d] (%s) WITH ADDR %p\n", argc, token, *esp);
     addrs[argc] = *esp;
     argc++;
     if (argc >= MAX_ARG_NUM)
@@ -513,17 +514,27 @@ char *add_args_to_stack(void **esp, const char *file_name)
 
   // Push a NULL ptr to the top of argv
   push_gen(esp, &null_spacer, sizeof(void *));
+
+  // printf("\n");
   for (int i = 0; i < argc; i++)
   {
     // Push the pointers to the argv strings
+    // printf("PUSHING ADDR %p\n", addrs[argc - i - 1]);
     push_gen(esp, &addrs[argc - i - 1], sizeof(char *));
   }
+  // printf("\n");
+
+  void **argv_addr = esp;
+  // Push argv
+  push_gen(esp, argv_addr, sizeof argv_addr);
 
   // Push argc
   push_gen(esp, &argc, sizeof argc);
 
   // Pushing fake return address
   push_gen(esp, &null_spacer, sizeof(void *));
+
+  // hex_dump((off_t)PHYS_BASE, *esp, 76, true);
 
   return parsed_file_name;
 }
