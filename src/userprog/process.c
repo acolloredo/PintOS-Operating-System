@@ -449,8 +449,9 @@ setup_stack(void **esp, const char *file_name)
       strlcpy(buffer, file_name, sizeof(buffer));
       command_copy = buffer;
       int argc = 0;
+      int null_spacer = 0;
       // TODO word alignment
-      // int count = 0;
+      int count = 0;
 
       // Array of addresses for aruments
       void *addrs[MAX_ARG_NUM];
@@ -466,12 +467,21 @@ setup_stack(void **esp, const char *file_name)
         printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
         addrs[argc] = *esp;
         argc++;
-        // count += sizeof token;
+        count += strlen(token) + 1;
       }
       printf("STACK: %s\n", (char *)*esp);
       hex_dump(0, *esp, 20, true);
 
-      int null_spacer = 0;
+      // Get the alignment to next multiple of 4
+      size_t alignment = 4 - (count % 4);
+      printf("alignment offset: %lu\n", alignment);
+      printf("count: %d\n", count);
+      if (alignment > 0)
+      {
+        printf("alignment offset: %lu\n", alignment);
+        push_gen(esp, &null_spacer, alignment);
+      }
+
       push_gen(esp, &null_spacer, sizeof(void *));
       for (int i = 0; i < argc; i++)
       {
@@ -482,7 +492,7 @@ setup_stack(void **esp, const char *file_name)
 
       // Pushing fake return address
       push_gen(esp, &null_spacer, sizeof(void *));
-      hex_dump(0, *esp, 30, true);
+      hex_dump(0, *esp, 40, true);
     }
     else
     {
