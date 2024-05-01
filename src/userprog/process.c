@@ -20,23 +20,11 @@
 #include "threads/thread.h"
 #include "threads/vaddr.h"
 
-#define MAX_COMMAND_SIZE 2048
+#define MAX_COMMAND_SIZE 1024
+#define MAX_ARG_NUM 128
 
 static thread_func start_process NO_RETURN;
 static bool load(const char *cmdline, void (**eip)(void), void **esp);
-// Maybe put in setup stack
-void push_addr_to_list(void **esp);
-
-/** List Element struct to store the addresses of each of
-    our elements of argv as they are pushed to our stack. */
-struct addr_pointer
-{
-  void *addr;
-  struct list_elem addr_elem;
-};
-
-/* The list that will store our pointers to argv. */
-static struct list addr_list;
 
 /** Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -461,10 +449,11 @@ setup_stack(void **esp, const char *file_name)
       strlcpy(buffer, file_name, sizeof(buffer));
       command_copy = buffer;
       int argc = 0;
+      // TODO word alignment
+      // int count = 0;
 
-      // Initialize the list for argv addresses
-      list_init(&addr_list);
-      printf("ADDR LIST LENGTH AFTER INIT: %lu\n", list_size(&addr_list));
+      // Array of addresses for aruments
+      void *addrs[MAX_ARG_NUM];
 
       // Need to get the command name to load somewhere
 
@@ -475,26 +464,25 @@ setup_stack(void **esp, const char *file_name)
         // printf("\nesp addr before stack push argv[%d]: %p\n", argc, *esp);
         push_str(esp, token);
         printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
+        addrs[argc] = *esp;
         argc++;
-
-        push_addr_to_list(esp);
+        // count += sizeof token;
       }
       printf("STACK: %s\n", (char *)*esp);
-      hex_dump(0, *esp, 50, true);
-      printf("ADDR LIST LENGTH AFTER ALL PUSHES: %lu", list_size(&addr_list));
+      hex_dump(0, *esp, 20, true);
 
-      // iterate through our list and push a NULL pointer and then all of our addresses to the stack
-      enum intr_level old_level = intr_disable();
-      struct list_elem *e;
-      int count = 0;
-      for (e = list_begin(&addr_list); e != list_end(&addr_list);
-           e = list_next(e))
+      int null_spacer = 0;
+      push_gen(esp, &null_spacer, sizeof(void *));
+      for (int i = 0; i < argc; i++)
       {
-        struct addr_pointer *arg_addr = list_entry(e, struct addr_pointer, addr_elem);
-        printf("ADDRESS AT COUNT %d IS %p\n", count, (void *)arg_addr->addr);
-        count++;
+        printf("POINTER TO ARGV[%d]: %p\n", argc - i - 1, addrs[argc - i - 1]);
+        push_gen(esp, &addrs[argc - i - 1], sizeof(char *));
       }
-      intr_set_level(old_level);
+      push_gen(esp, &argc, sizeof argc);
+
+      // Pushing fake return address
+      push_gen(esp, &null_spacer, sizeof(void *));
+      hex_dump(0, *esp, 30, true);
     }
     else
     {
@@ -503,16 +491,6 @@ setup_stack(void **esp, const char *file_name)
   }
 
   return success;
-}
-
-void push_addr_to_list(void **esp)
-{
-  enum intr_level old_level = intr_disable();
-  struct addr_pointer arg_addr;
-  arg_addr.addr = *esp;
-  list_push_back(&addr_list, &arg_addr.addr_elem);
-  printf("--- ADDR LIST LENGTH AFTER PUSH: %lu\n", list_size(&addr_list));
-  intr_set_level(old_level);
 }
 
 /** Adds a mapping from user virtu5al address UPAGE to kernel
