@@ -1,6 +1,17 @@
 #ifndef USERPROG_SYSCALL_H
 #define USERPROG_SYSCALL_H
 
-void syscall_init (void);
+#include "threads/interrupt.h"
+#include <stdio.h>
+
+void syscall_init(void);
+
+void *memcpy_push(void *esp_, const void *src_, size_t size);
+void *push_str(void **esp, char *string);
+void *push_gen(void **esp, void *src, size_t size);
+
+void *memcpy_pop(void *esp_, void *dst_, size_t size);
+void *pop_str(void **esp, void *dst);
+void *pop_gen(void **esp, void *dst, size_t size);
 
 #endif /**< userprog/syscall.h */
