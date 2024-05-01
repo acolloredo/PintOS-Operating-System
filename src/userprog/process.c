@@ -25,6 +25,7 @@
 
 static thread_func start_process NO_RETURN;
 static bool load(const char *cmdline, void (**eip)(void), void **esp);
+char *add_args_to_stack(void **esp, const char *file_name);
 
 /** Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -199,7 +200,7 @@ struct Elf32_Phdr
 #define PF_W 2 /**< Writable. */
 #define PF_R 4 /**< Readable. */
 
-static bool setup_stack(void **esp, const char *file_name);
+static bool setup_stack(void **esp);
 static bool validate_segment(const struct Elf32_Phdr *, struct file *);
 static bool load_segment(struct file *file, off_t ofs, uint8_t *upage,
                          uint32_t read_bytes, uint32_t zero_bytes,
@@ -229,7 +230,11 @@ bool load(const char *file_name, void (**eip)(void), void **esp)
   process_activate();
 
   /* Set up stack. */
-  if (!setup_stack(esp, file_name))
+  if (!setup_stack(esp))
+    goto done;
+
+  file_name = add_args_to_stack(esp, file_name);
+  if (!file_name)
     goto done;
 
   /* Open executable file. */
@@ -427,7 +432,7 @@ load_segment(struct file *file, off_t ofs, uint8_t *upage,
 /** Create a minimal stack by mapping a zeroed page at the top of
    user virtual memory. */
 static bool
-setup_stack(void **esp, const char *file_name)
+setup_stack(void **esp)
 {
   uint8_t *kpage;
   bool success = false;
@@ -439,60 +444,6 @@ setup_stack(void **esp, const char *file_name)
     if (success)
     {
       *esp = PHYS_BASE; // TODO TEMPORARY FIX
-
-      /** Parse the argument in file_name and add to stack according
-          to PintOS calling conventions. */
-
-      // TODO: maybe don't need both of these
-      char *command_copy;
-      char buffer[MAX_COMMAND_SIZE];
-      strlcpy(buffer, file_name, sizeof(buffer));
-      command_copy = buffer;
-      int argc = 0;
-      int null_spacer = 0;
-      // TODO word alignment
-      int count = 0;
-
-      // Array of addresses for aruments
-      void *addrs[MAX_ARG_NUM];
-
-      // Need to get the command name to load somewhere
-
-      char *token, *save_ptr;
-      for (token = strtok_r(command_copy, " ", &save_ptr); token != NULL;
-           token = strtok_r(NULL, " ", &save_ptr))
-      {
-        // printf("\nesp addr before stack push argv[%d]: %p\n", argc, *esp);
-        push_str(esp, token);
-        printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
-        addrs[argc] = *esp;
-        argc++;
-        count += strlen(token) + 1;
-      }
-      printf("STACK: %s\n", (char *)*esp);
-      hex_dump(0, *esp, 20, true);
-
-      // Get the alignment to next multiple of 4
-      size_t alignment = 4 - (count % 4);
-      printf("alignment offset: %lu\n", alignment);
-      printf("count: %d\n", count);
-      if (alignment > 0)
-      {
-        printf("alignment offset: %lu\n", alignment);
-        push_gen(esp, &null_spacer, alignment);
-      }
-
-      push_gen(esp, &null_spacer, sizeof(void *));
-      for (int i = 0; i < argc; i++)
-      {
-        printf("POINTER TO ARGV[%d]: %p\n", argc - i - 1, addrs[argc - i - 1]);
-        push_gen(esp, &addrs[argc - i - 1], sizeof(char *));
-      }
-      push_gen(esp, &argc, sizeof argc);
-
-      // Pushing fake return address
-      push_gen(esp, &null_spacer, sizeof(void *));
-      hex_dump(0, *esp, 40, true);
     }
     else
     {
@@ -501,6 +452,88 @@ setup_stack(void **esp, const char *file_name)
   }
 
   return success;
+}
+
+char *add_args_to_stack(void **esp, const char *file_name)
+{
+  /** Parse the argument in file_name and add to stack according
+      to PintOS calling conventions. */
+
+  size_t length = 0;
+  char *command_copy;
+  char buffer[MAX_COMMAND_SIZE];
+  length = strlcpy(buffer, file_name, sizeof(buffer));
+  if (length == MAX_COMMAND_SIZE || length == 0)
+  {
+    // ERROR
+    return NULL;
+  }
+  command_copy = buffer;
+  int argc = 0;
+
+  // Referenced when pushing NULL to stack
+  int null_spacer = 0;
+
+  // Count of letters pushed to stack to facilitate word alignment bits
+  int count = 0;
+
+  // Array of addresses for aruments
+  void *addrs[MAX_ARG_NUM];
+
+  // Need to get the command name to load somewhere
+  char *parsed_file_name;
+  bool seen_file_name = false;
+
+  char *token, *save_ptr;
+  for (token = strtok_r(command_copy, " ", &save_ptr); token != NULL;
+       token = strtok_r(NULL, " ", &save_ptr))
+  {
+    if (!seen_file_name)
+    {
+      parsed_file_name = token;
+      seen_file_name = true;
+    }
+    push_str(esp, token);
+    printf("esp addr after stack push argv[%d]: %p\n", argc, *esp);
+    addrs[argc] = *esp;
+    argc++;
+    if (argc >= MAX_ARG_NUM)
+    {
+      // ERROR
+      return NULL;
+    }
+    count += strlen(token) + 1;
+  }
+  printf("STACK: %s\n", (char *)*esp);
+  hex_dump(0, *esp, 20, true);
+
+  // Get the alignment to next multiple of 4
+  size_t alignment = 4 - (count % 4);
+  printf("alignment offset: %lu\n", alignment);
+  printf("count: %d\n", count);
+  if (alignment > 0)
+  {
+    printf("alignment offset: %lu\n", alignment);
+    push_gen(esp, &null_spacer, alignment);
+  }
+
+  // Push a NULL ptr to the top of argv
+  push_gen(esp, &null_spacer, sizeof(void *));
+  for (int i = 0; i < argc; i++)
+  {
+    printf("POINTER TO ARGV[%d]: %p\n", argc - i - 1, addrs[argc - i - 1]);
+    // Push the pointers to the argv strings
+    push_gen(esp, &addrs[argc - i - 1], sizeof(char *));
+  }
+
+  // Push argc
+  push_gen(esp, &argc, sizeof argc);
+
+  // Pushing fake return address
+  push_gen(esp, &null_spacer, sizeof(void *));
+  hex_dump(0, *esp, 40, true);
+
+  return parsed_file_name;
 }
 
 /** Adds a mapping from user virtu5al address UPAGE to kernel
