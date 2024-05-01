@@ -7,6 +7,10 @@
 #include "filesys/file.h"
 #include "lib/string.h"
 #include <console.h>
+// #include "devices/shutdown.h"
+#include "lib/user/syscall.h"
+#include "src/threads/vaddr.h"
+#include "pagedir.h"
 
 static void syscall_handler (struct intr_frame *);
 
@@ -103,6 +107,9 @@ syscall_handler (struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
+  if (is_mem_safe(f->esp) == false){
+    // TODO 
+  }
 
   int sys_call_num = 0;
   pop_gen(f, &sys_call_num, sizeof sys_call_num);
@@ -111,29 +118,68 @@ syscall_handler (struct intr_frame *f UNUSED)
   void *buffer_p;
   off_t size;
 
-  switch (sys_call_num)
-  {
-  case SYS_WRITE:
-    // printf("I AM WRITING\n");
-    
-    pop_gen(f, &file_p, sizeof file_p); // TODO CONCERN
-    pop_gen(f, &buffer_p, sizeof buffer_p); // TODO CONCERN
-    pop_gen(f, &size, sizeof size);
+  int status = -1;
 
-    if (file_p == 1){
-      putbuf(buffer_p, size);
-    } else {
-      file_write(file_p, buffer_p, size);
-    }
-    break;
-  
-  default:
-    printf("NOT A WRITE SYSCALL %d\n", sys_call_num);
-    break;
+  switch (sys_call_num){
+    case SYS_HALT:
+      // shutdown_power_off();
+      halt();
+      break;
+    case SYS_EXIT:
+      pop_gen(f, &status, sizeof status);
+      if (is_mem_safe(&status) == false);
+      exit(status);
+      break;
+    case SYS_EXEC:
+      
+      break;
+    case SYS_WRITE:
+      // printf("I AM WRITING\n");
+      
+      pop_gen(f, &file_p, sizeof file_p);
+      pop_gen(f, &buffer_p, sizeof buffer_p);
+      pop_gen(f, &size, sizeof size);
+      
+      if (is_mem_safe(file_p) == false); // todo
+      if (is_mem_safe(buffer_p) == false);
+      if (is_mem_safe(&size) == false);
+
+      if (file_p == 1){
+        putbuf(buffer_p, size);
+      } else {
+        file_write(file_p, buffer_p, size);
+      }
+      break;
+    
+    default:
+      printf("NOT A WRITE SYSCALL %d\n", sys_call_num);
+      break;
   }
 
   // printf("FLOAT OUT %d\n", float_out);
 
   printf ("system call!\n");
   thread_exit ();
+}
+
+bool is_mem_safe(const void *vaddr){
+  // is null?
+  if (vaddr == NULL){
+    return false;
+  }
+  // is in kernel?
+  if (is_kernel_vaddr(vaddr)){
+    return false;
+  }
+  // is in user mem
+  // has valid entry 
+  struct thread *t = thread_current();
+  uint32_t *pagedir = NULL;
+  #ifdef USERPROG
+  uint32_t *pagedir = t->pagedir;
+  #endif
+  if (pagedir_get_page(pagedir, vaddr) == NULL){
+    return false;
+  }
+  return true;
 }
