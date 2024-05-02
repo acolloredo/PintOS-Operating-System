@@ -92,8 +92,7 @@ start_process(void *file_name_)
 int process_wait(tid_t child_tid UNUSED)
 {
   printf("process wait\n");
-  while (true)
-    ;
+  while (true);
   // return -1;
 }
 
@@ -103,7 +102,7 @@ void process_exit(void)
   struct thread *cur = thread_current();
   uint32_t *pd;
 
-  printf("%s: exit(%d)\n", cur->name, cur->status);
+  printf("%s: exit(%d)\n", cur->name, cur->sys_call_status);
 
   /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */

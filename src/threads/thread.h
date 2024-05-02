@@ -91,10 +91,13 @@ struct thread
     int priority;                       /**< Priority. */
     struct list_elem allelem;           /**< List element for all threads list. */
     struct semaphore thread_sem;
-    
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /**< List element. */
+
+    // userprog stuff
+    int sys_call_status;
+    
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */

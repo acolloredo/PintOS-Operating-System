@@ -7,10 +7,11 @@
 #include "filesys/file.h"
 #include "lib/string.h"
 #include <console.h>
-// #include "devices/shutdown.h"
-#include "lib/user/syscall.h"
+#include "devices/shutdown.h"
 #include "src/threads/vaddr.h"
 #include "pagedir.h"
+#include "src/threads/thread.h"
+#include "userprog/process.h"
 
 static void syscall_handler(struct intr_frame *);
 
@@ -121,47 +122,87 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int sys_call_num = 0;
   pop_gen(&f->esp, &sys_call_num, sizeof sys_call_num);
+  is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
-  struct file *file_p;
+  // struct file *file_p;
+  int fd;
   void *buffer_p;
-  off_t size;
+  unsigned size;
 
   int status = -1;
 
   switch (sys_call_num){
     case SYS_HALT:
-      // shutdown_power_off();
-      halt();
+      shutdown_power_off();
       break;
     case SYS_EXIT:
-      pop_gen(f, &status, sizeof status);
-      if (is_mem_safe(&status) == false);
-      exit(status);
+      pop_gen(&f->esp, &status, sizeof status);
+      verify_mem(&status);
+      struct thread *t = thread_current();
+      t->sys_call_status = status;
+      process_exit();
       break;
     case SYS_EXEC:
-      
+      char *cmd_line;
+      pop_gen(&f->esp, cmd_line, sizeof cmd_line);
+      verify_mem(cmd_line);
+      // TODO EXEC
       break;
     case SYS_WRITE:
       // printf("I AM WRITING\n");
+      // WRITE NEEDS TO VALIDATE THE WHOLE BUFFER
+      pop_gen(&f->esp, &fd, sizeof fd);
+      pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
+      pop_gen(&f->esp, &size, sizeof size);
       
-      pop_gen(f, &file_p, sizeof file_p);
-      pop_gen(f, &buffer_p, sizeof buffer_p);
-      pop_gen(f, &size, sizeof size);
-      
-      if (is_mem_safe(file_p) == false); // todo
-      if (is_mem_safe(buffer_p) == false);
-      if (is_mem_safe(&size) == false);
+      verify_mem(&fd);
+      verify_mem(&size);
+      verify_buffer(buffer_p, size);
 
-      if (file_p == 1){
+      if (fd == 1){
         putbuf(buffer_p, size);
       } else {
-        file_write(file_p, buffer_p, size);
+        write(fd, buffer_p, size);
       }
       break;
-    
+
+    case SYS_WAIT:
+      // welp
+      break;
+    case SYS_CREATE:
+      const char *file_name; 
+      unsigned inital_size;
+      pop_gen(&f->esp, &file_name, sizeof file_name);
+      pop_gen(&f->esp, &inital_size, sizeof inital_size);
+      is_mem_safe(file_name);
+      is_mem_safe(&inital_size);
+      // create(file_name, inital_size);
+      bool result = filesys_create(file_name, inital_size);
+      if (result == false){
+        call_exit();
+      }
+      break;
+    case SYS_REMOVE:
+      const char *file;
+      pop_gen(&f->esp, &file, sizeof file);
+      is_mem_safe(file);
+      remove(file);
+      break;
+    case SYS_OPEN:
+      const char *file;
+      pop_gen(&f->esp, &file, sizeof file);
+      is_mem_safe(file);
+      open(file);
+      break;
+    case SYS_FILESIZE:
+      int fd;
+      pop_gen(&f->esp, &fd, sizeof fd);
+      is_mem_safe(&fd);
+      filesize(fd);
+      break;
     default:
-      printf("NOT A WRITE SYSCALL %d\n", sys_call_num);
+      printf("NOT A WRITE SYSCALL\n");
       break;
   }
 
@@ -169,6 +210,24 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   printf("system call!\n");
   thread_exit();
+}
+
+void call_exit(){
+  struct thread *t = thread_current();
+  t->sys_call_status = -1;
+  process_exit();
+}
+
+void verify_mem(const void *vaddr){
+  if (is_mem_safe(vaddr) == false){
+    call_exit();
+  }
+}
+
+void verify_buffer(const void *vaddr, size_t size){
+  while (size-- > 0){
+    verify_mem(vaddr++);
+  }
 }
 
 bool is_mem_safe(const void *vaddr){
@@ -187,6 +246,7 @@ bool is_mem_safe(const void *vaddr){
   #ifdef USERPROG
   uint32_t *pagedir = t->pagedir;
   #endif
+  // MIGHT NEED TO SHIFT VADDR
   if (pagedir_get_page(pagedir, vaddr) == NULL){
     return false;
   }
