@@ -7,8 +7,19 @@
 #include "filesys/file.h"
 #include "lib/string.h"
 #include <console.h>
+#include "devices/shutdown.h"
+#include "pagedir.h"
+#include "threads/thread.h"
+#include "userprog/process.h"
+#include "threads/vaddr.h"
+#include "filesys/filesys.h"
 
 static void syscall_handler(struct intr_frame *);
+bool is_mem_safe(const void *vaddr);
+bool is_mem_safe(const void *vaddr);
+void verify_buffer(const void *vaddr, size_t size);
+void verify_mem(const void *vaddr);
+void call_exit(void);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {
@@ -111,54 +122,141 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
-  // char name[] = "mathew";
-  // push_str(&f->esp, name);
-
-  // char name2[] = "alexander";
-  // printf("length of alexander: %lu\n", strlen(name2));
-  // printf("size of alexander: %lu\n", sizeof(name2));
-  // push_str(&f->esp, name2);
-
-  // hex_dump(0, f->esp, 30, true);
-
-  // printf("STACK IS: %s\n", (char *)f->esp);
+  if (is_mem_safe(&f->esp) == false){
+    // TODO 
+  }
 
   int sys_call_num = 0;
   pop_gen(&f->esp, &sys_call_num, sizeof sys_call_num);
+  is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
-  struct file *file_p;
+  // struct file *file_p;
+  int fd;
   void *buffer_p;
-  off_t size;
+  unsigned size;
 
-  switch (sys_call_num)
-  {
-  case SYS_WRITE:
-    pop_gen(&f->esp, &file_p, sizeof file_p);
-    pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
-    pop_gen(&f->esp, &size, sizeof size);
+  int status = -1;
 
-    // printf("file_p is: %d\n", (int)file_p);
-    // printf("buffer is: %s\n", (char *)buffer_p);
-    // printf("size is %d\n", size);
+  char *cmd_line = NULL;
 
-    if (file_p == 1)
-    {
-      putbuf(buffer_p, size);
-    }
-    else
-    {
-      file_write(file_p, buffer_p, size);
-    }
-    break;
+  const char *file_name; 
+  unsigned inital_size;
 
-  default:
-    printf("NOT A WRITE SYSCALL %d\n", sys_call_num);
-    break;
+  const char *file;
+
+  switch (sys_call_num){
+    case SYS_HALT:
+      shutdown_power_off();
+      break;
+    case SYS_EXIT:
+      pop_gen(&f->esp, &status, sizeof status);
+      verify_mem(&status);
+      struct thread *t = thread_current();
+      t->sys_call_status = status;
+      process_exit();
+      break;
+    case SYS_EXEC:
+      
+      pop_gen(&f->esp, cmd_line, sizeof cmd_line);
+      verify_mem(cmd_line);
+      // TODO EXEC
+      break;
+    case SYS_WRITE:
+      // printf("I AM WRITING\n");
+      // WRITE NEEDS TO VALIDATE THE WHOLE BUFFER
+      pop_gen(&f->esp, &fd, sizeof fd);
+      pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
+      pop_gen(&f->esp, &size, sizeof size);
+      
+      verify_mem(&fd);
+      verify_mem(&size);
+      verify_buffer(buffer_p, size);
+
+      if (fd == 1){
+        putbuf(buffer_p, size);
+      } else {
+        // write(fd, buffer_p, size);
+      }
+      break;
+
+    case SYS_WAIT:
+      // welp
+      break;
+    case SYS_CREATE:
+      
+      pop_gen(&f->esp, &file_name, sizeof file_name);
+      pop_gen(&f->esp, &inital_size, sizeof inital_size);
+      is_mem_safe(file_name);
+      is_mem_safe(&inital_size);
+      // create(file_name, inital_size);
+      bool result = filesys_create(file_name, inital_size);
+      if (result == false){
+        call_exit();
+      }
+      break;
+    case SYS_REMOVE:
+      
+      pop_gen(&f->esp, &file, sizeof file);
+      is_mem_safe(file);
+      // remove(file);
+      break;
+    case SYS_OPEN:
+      pop_gen(&f->esp, &file, sizeof file);
+      is_mem_safe(file);
+      // open(file);
+      break;
+    case SYS_FILESIZE:
+      
+      pop_gen(&f->esp, &fd, sizeof fd);
+      is_mem_safe(&fd);
+      // filesize(fd);
+      break;
+    default:
+      printf("NOT A WRITE SYSCALL\n");
+      break;
   }
 
   // printf("FLOAT OUT %d\n", float_out);
 
   printf("system call!\n");
   thread_exit();
+}
+
+void call_exit(){
+  struct thread *t = thread_current();
+  t->sys_call_status = -1;
+  process_exit();
+}
+
+void verify_mem(const void *vaddr){
+  if (is_mem_safe(vaddr) == false){
+    call_exit();
+  }
+}
+
+void verify_buffer(const void *vaddr, size_t size){
+  while (size-- > 0){
+    verify_mem(vaddr++);
+  }
+}
+
+bool is_mem_safe(const void *vaddr){
+  // is null?
+  if (vaddr == NULL){
+    return false;
+  }
+  // is in kernel?
+  if (is_kernel_vaddr(vaddr)){
+    return false;
+  }
+  // is in user mem
+  // has valid entry 
+  struct thread *t = thread_current();
+  uint32_t *pagedir = t->pagedir;
+  // MIGHT NEED TO SHIFT VADDR
+  if (pagedir_get_page(pagedir, vaddr) == NULL){
+    return false;
+  }
+  return true;
 }
