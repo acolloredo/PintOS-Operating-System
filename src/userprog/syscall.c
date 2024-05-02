@@ -8,12 +8,18 @@
 #include "lib/string.h"
 #include <console.h>
 #include "devices/shutdown.h"
-#include "src/threads/vaddr.h"
 #include "pagedir.h"
-#include "src/threads/thread.h"
+#include "threads/thread.h"
 #include "userprog/process.h"
+#include "threads/vaddr.h"
+#include "filesys/filesys.h"
 
 static void syscall_handler(struct intr_frame *);
+bool is_mem_safe(const void *vaddr);
+bool is_mem_safe(const void *vaddr);
+void verify_buffer(const void *vaddr, size_t size);
+void verify_mem(const void *vaddr);
+void call_exit(void);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {
@@ -116,7 +122,7 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
-  if (is_mem_safe(f->esp) == false){
+  if (is_mem_safe(&f->esp) == false){
     // TODO 
   }
 
@@ -132,6 +138,13 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int status = -1;
 
+  char *cmd_line = NULL;
+
+  const char *file_name; 
+  unsigned inital_size;
+
+  const char *file;
+
   switch (sys_call_num){
     case SYS_HALT:
       shutdown_power_off();
@@ -144,7 +157,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       process_exit();
       break;
     case SYS_EXEC:
-      char *cmd_line;
+      
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
       verify_mem(cmd_line);
       // TODO EXEC
@@ -163,7 +176,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       if (fd == 1){
         putbuf(buffer_p, size);
       } else {
-        write(fd, buffer_p, size);
+        // write(fd, buffer_p, size);
       }
       break;
 
@@ -171,8 +184,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       // welp
       break;
     case SYS_CREATE:
-      const char *file_name; 
-      unsigned inital_size;
+      
       pop_gen(&f->esp, &file_name, sizeof file_name);
       pop_gen(&f->esp, &inital_size, sizeof inital_size);
       is_mem_safe(file_name);
@@ -184,22 +196,21 @@ syscall_handler(struct intr_frame *f UNUSED)
       }
       break;
     case SYS_REMOVE:
-      const char *file;
+      
       pop_gen(&f->esp, &file, sizeof file);
       is_mem_safe(file);
-      remove(file);
+      // remove(file);
       break;
     case SYS_OPEN:
-      const char *file;
       pop_gen(&f->esp, &file, sizeof file);
       is_mem_safe(file);
-      open(file);
+      // open(file);
       break;
     case SYS_FILESIZE:
-      int fd;
+      
       pop_gen(&f->esp, &fd, sizeof fd);
       is_mem_safe(&fd);
-      filesize(fd);
+      // filesize(fd);
       break;
     default:
       printf("NOT A WRITE SYSCALL\n");
@@ -242,10 +253,7 @@ bool is_mem_safe(const void *vaddr){
   // is in user mem
   // has valid entry 
   struct thread *t = thread_current();
-  uint32_t *pagedir = NULL;
-  #ifdef USERPROG
   uint32_t *pagedir = t->pagedir;
-  #endif
   // MIGHT NEED TO SHIFT VADDR
   if (pagedir_get_page(pagedir, vaddr) == NULL){
     return false;
