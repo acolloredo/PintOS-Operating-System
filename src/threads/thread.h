@@ -102,10 +102,10 @@ struct thread
     struct list child_list;
 
     // Synch primitives for waiting
-    struct lock wait_lock;
-    struct condition wait_cond;
-    bool can_wake;
-   // struct semaphore wait_sema;
+   //  struct lock wait_lock;
+   //  struct condition wait_cond;
+   //  bool can_wake;
+    struct semaphore wait_sema;
     
     // tid of parent thread
     tid_t parent_tid;
