@@ -131,6 +131,9 @@ syscall_handler(struct intr_frame *f UNUSED)
   is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
+  // Current thread for use in syscalls
+  struct thread *t = thread_current();
+
   // struct file *file_p;
   int fd;
   void *buffer_p;
@@ -145,22 +148,40 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   const char *file;
 
+  // Args and Returns for WAIT
+  pid_t pid;
+  int child_status;
+
   switch (sys_call_num){
+
     case SYS_HALT:
       shutdown_power_off();
       break;
+
     case SYS_EXIT:
       pop_gen(&f->esp, &status, sizeof status);
       verify_mem(&status);
-      struct thread *t = thread_current();
       t->sys_call_status = status;
+      // printf("EXITING");
       process_exit();
       break;
+
     case SYS_EXEC:
-      
+      // printf("in exec\n");
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
       verify_mem(cmd_line);
-      // TODO EXEC
+
+      pid = process_execute(cmd_line);
+      if (pid == TID_ERROR) {
+        call_exit();
+        break;
+      }
+
+      // Add the pid to some list in thread structure
+      add_child(t, pid);
+      
+      // Return pid by placing in eax
+      f->eax = pid;
       break;
     case SYS_WRITE:
       // printf("I AM WRITING\n");
@@ -169,8 +190,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
       pop_gen(&f->esp, &size, sizeof size);
       
-      verify_mem(&fd);
-      verify_mem(&size);
+      // verify_mem(&fd);
+      // verify_mem(&size);
       verify_buffer(buffer_p, size);
 
       if (fd == 1){
@@ -181,8 +202,11 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_WAIT:
-      // welp
+      pop_gen(&f->esp, &pid, sizeof pid);
+      child_status = process_wait(pid);
+      f->eax = child_status;
       break;
+
     case SYS_CREATE:
       
       pop_gen(&f->esp, &file_name, sizeof file_name);
@@ -213,13 +237,13 @@ syscall_handler(struct intr_frame *f UNUSED)
       // filesize(fd);
       break;
     default:
-      printf("NOT A WRITE SYSCALL\n");
+      // printf("NOT A WRITE SYSCALL\n");
       break;
   }
 
   // printf("FLOAT OUT %d\n", float_out);
 
-  printf("system call!\n");
+  // printf("system call!\n");
   thread_exit();
 }
 

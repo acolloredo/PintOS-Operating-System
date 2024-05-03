@@ -4,6 +4,10 @@
 #include "threads/interrupt.h"
 #include <stdio.h>
 
+/** Process identifier. */
+typedef int pid_t;
+#define PID_ERROR ((pid_t)-1)
+
 void syscall_init(void);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size);
