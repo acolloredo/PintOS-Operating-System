@@ -97,6 +97,8 @@ struct thread
 
     // userprog stuff
     int sys_call_status;
+    struct list file_descrip_list;
+    int next_fd;
     
 
 #ifdef USERPROG
@@ -112,6 +114,12 @@ struct sleep_node {
   struct thread *thread_elem;
   struct list_elem sleep_elem;
   int64_t thread_wakeup_tick;
+};
+
+struct file_descrip {
+  struct file *file_obj;
+  int fd; 
+  struct list_elem list_elem;
 };
 
 /** If false (default), use round-robin scheduler.

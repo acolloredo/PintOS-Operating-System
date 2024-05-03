@@ -19,6 +19,7 @@
 #include "threads/palloc.h"
 #include "threads/thread.h"
 #include "threads/vaddr.h"
+#include "threads/malloc.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -97,12 +98,29 @@ int process_wait(tid_t child_tid UNUSED)
 }
 
 /** Free the current process's resources. */
+// NEED TO FREE THE FILE DESCRIP LIST
+// BEFORE THAT, NEED TO CLOSE ALL THE FILE OBJECTS
 void process_exit(void)
 {
   struct thread *cur = thread_current();
   uint32_t *pd;
 
   printf("%s: exit(%d)\n", cur->name, cur->sys_call_status);
+
+  // iterate through file descrip list
+  // remove an element
+  // get the file_descrip object
+  // close the file object
+  // page free that object
+  // struct list_elem *curr_elem = list_begin(&cur->file_descrip_list);
+  // while (curr_elem != list_end(&cur->file_descrip_list)){
+  //   struct list_elem *next = list_remove(curr_elem);
+  //   struct file_descrip *file_descrip_obj = list_entry(curr_elem, struct file_descrip, list_elem);
+  //   file_close(file_descrip_obj->file_obj);
+  //   // palloc_free_page(file_descrip_obj);
+  //   free(file_descrip_obj);
+  //   curr_elem = next;
+  // }
 
   /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */
@@ -130,6 +148,7 @@ void process_activate(void)
   struct thread *t = thread_current();
 
   /* Activate thread's page tables. */
+  // printf("************thread pagedir being activated for %s (tid: %d)\n", t->name, t->tid);
   pagedir_activate(t->pagedir);
 
   /* Set thread's kernel stack for use in processing
