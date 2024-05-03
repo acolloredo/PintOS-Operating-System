@@ -141,7 +141,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int status = -1;
 
-  char *cmd_line = NULL;
+  char **cmd_line;
 
   const char *file_name; 
   unsigned inital_size;
@@ -149,8 +149,10 @@ syscall_handler(struct intr_frame *f UNUSED)
   const char *file;
 
   // Args and Returns for WAIT
-  pid_t pid;
+  pid_t wait_pid = -1;
   int child_status;
+
+  pid_t pid;
 
   switch (sys_call_num){
 
@@ -170,9 +172,9 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_EXEC:
       // printf("in exec\n");
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
-      verify_mem(cmd_line);
+      verify_mem(*cmd_line);
 
-      pid = process_execute(cmd_line);
+      pid = process_execute(*cmd_line);
       if (pid == TID_ERROR) {
         call_exit();
         break;
@@ -203,8 +205,9 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_WAIT:
-      pop_gen(&f->esp, &pid, sizeof pid);
-      child_status = process_wait(pid);
+      // printf("about to pop from stack for wait syscall\n");
+      pop_gen(&f->esp, &wait_pid, sizeof wait_pid);
+      child_status = process_wait(wait_pid);
       f->eax = child_status;
       break;
 

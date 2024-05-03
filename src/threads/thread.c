@@ -321,13 +321,45 @@ thread_exit (void)
   /* Remove thread from all threads list, set our status to dying,
      and schedule another process.  That process will destroy us
      when it calls thread_schedule_tail(). */
+
+  // must deallocate children at some point here
+
   intr_disable ();
   struct thread *cur = thread_current();
-  list_remove (&thread_current()->allelem);
-  struct thread *parent = get_thread_from_tid(cur->parent_tid);
-  sema_up(&parent->wait_sema);
-  cur->status = THREAD_DYING;
-  schedule ();
+
+  if (cur->parent_tid != -1) {
+    // There is a parent thread
+    struct thread *parent = get_thread_from_tid(cur->parent_tid);
+
+    if (parent->waiting_child_tid != cur->tid) {
+      // Parent is not waiting on a child or parent is waiting
+      // on a different child, so turn into a zombie to be freed later
+      // and reschedule
+      cur->status = THREAD_ZOMBIE;
+      schedule ();
+    }
+    else {
+      // Parent is waiting on this child, so unblock parent
+      // And proceed with normal self-deallocation and rescheduling
+      sema_up(&parent->wait_sema);
+      // Inform children of death and/or clean up zombie children
+      handle_children(cur);
+      // Remove self from parent's child list
+      list_remove (&cur->allelem);
+      cur->status = THREAD_DYING;
+      schedule ();
+    }
+  }
+  else {
+    // This thread has no parent thread, do normal
+    // self-deallocation and rescheduling
+    // Inform children of death and/or clean up zombie children
+    handle_children(cur);
+    list_remove (&cur->allelem);
+    cur->status = THREAD_DYING;
+    schedule ();
+  }
+
   NOT_REACHED ();
 }
 
@@ -522,6 +554,7 @@ init_thread (struct thread *t, const char *name, int priority)
 
   t->sys_call_status = 0;
   t->parent_tid = -1;
+  t->waiting_child_tid = -1;
   // t->can_wake = false;
 
   list_init(&t->child_list);
@@ -554,8 +587,20 @@ int wait_on_tid(tid_t pid) {
 
   struct thread *child = get_thread_from_tid(pid);
   if (child) {
-    sema_down(&cur->wait_sema);
-    child_status = child->sys_call_status;
+    if (child->status == THREAD_ZOMBIE) {
+      // If the child is a zombie, get its status
+      // Then clean up by removing from all list and freeing
+      // TODO: Clean up child's children, if any
+      child_status = child->sys_call_status;
+      list_remove (&child->allelem);
+      // remove child from child list
+      palloc_free_page (child);
+    }
+    else {
+      // Otherwise, block until child exits
+      sema_down(&cur->wait_sema);
+      child_status = child->sys_call_status;
+    }
   }
 
   return child_status;
@@ -578,6 +623,32 @@ struct thread *get_thread_from_tid(tid_t tid) {
   intr_set_level(old_level);
 
   return thr;
+}
+
+void handle_children(struct thread *cur) {
+  // Check if the thread exiting has any children
+  if (list_size(&cur->child_list) > 0) {
+    // Iterate through the child_list
+    struct list_elem *e;
+    for (e = list_begin (&cur->child_list); e != list_end (&cur->child_list);
+        e = list_next (e))
+    {
+      struct child_pid *child_p = list_entry (e, struct child_pid, elem);
+      struct thread *child = get_thread_from_tid(child_p->pid);
+      if (child->status == THREAD_ZOMBIE) {
+        // If the child is a zombie, free it. This means it has
+        // already exited.
+        list_remove (&child->allelem);
+        palloc_free_page (child);
+      }
+      else {
+        // If the child is not a zombie and is still running
+        // Set it's parent_tid attribute to -1 so that it
+        // frees itself upon exiting.
+        child->parent_tid = -1;
+      }
+    }
+  }
 }
 
 /** Allocates a SIZE-byte frame at the top of thread T's stack and
