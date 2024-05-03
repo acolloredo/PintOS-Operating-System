@@ -67,6 +67,7 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size)
 
   while (size-- > 0)
   {
+    verify_mem(esp);
     *dst++ = *esp++;
   }
 
@@ -122,8 +123,8 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
-  if (is_mem_safe(&f->esp) == false){
-    // TODO 
+  if (is_mem_safe(f->esp) == false){
+    call_exit();
   }
 
   int sys_call_num = 0;
@@ -141,7 +142,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int status = -1;
 
-  char *cmd_line = NULL;
+  char **cmd_line;
 
   const char *file_name; 
   unsigned inital_size;
@@ -149,8 +150,10 @@ syscall_handler(struct intr_frame *f UNUSED)
   const char *file;
 
   // Args and Returns for WAIT
-  pid_t pid;
+  pid_t wait_pid = -1;
   int child_status;
+
+  pid_t pid;
 
   switch (sys_call_num){
 
@@ -170,16 +173,13 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_EXEC:
       // printf("in exec\n");
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
-      verify_mem(cmd_line);
+      verify_mem(*cmd_line);
 
-      pid = process_execute(cmd_line);
+      pid = process_execute(*cmd_line);
       if (pid == TID_ERROR) {
         call_exit();
         break;
       }
-
-      // Add the pid to some list in thread structure
-      add_child(t, pid);
       
       // Return pid by placing in eax
       f->eax = pid;
@@ -203,8 +203,9 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_WAIT:
-      pop_gen(&f->esp, &pid, sizeof pid);
-      child_status = process_wait(pid);
+      // printf("about to pop from stack for wait syscall\n");
+      pop_gen(&f->esp, &wait_pid, sizeof wait_pid);
+      child_status = process_wait(wait_pid);
       f->eax = child_status;
       break;
 
