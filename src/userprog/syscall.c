@@ -67,6 +67,7 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size)
 
   while (size-- > 0)
   {
+    verify_mem(esp);
     *dst++ = *esp++;
   }
 
@@ -122,8 +123,8 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
-  if (is_mem_safe(&f->esp) == false){
-    // TODO 
+  if (is_mem_safe(f->esp) == false){
+    call_exit();
   }
 
   int sys_call_num = 0;
@@ -179,9 +180,6 @@ syscall_handler(struct intr_frame *f UNUSED)
         call_exit();
         break;
       }
-
-      // Add the pid to some list in thread structure
-      add_child(t, pid);
       
       // Return pid by placing in eax
       f->eax = pid;

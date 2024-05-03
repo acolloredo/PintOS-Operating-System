@@ -340,13 +340,9 @@ thread_exit (void)
     }
     else {
       // Parent is waiting on this child, so unblock parent
-      // And proceed with normal self-deallocation and rescheduling
+      // Parent will get the syscall status and then deallocate
       sema_up(&parent->wait_sema);
-      // Inform children of death and/or clean up zombie children
-      handle_children(cur);
-      // Remove self from parent's child list
-      list_remove (&cur->allelem);
-      cur->status = THREAD_DYING;
+      cur->status = THREAD_ZOMBIE;
       schedule ();
     }
   }
@@ -581,6 +577,28 @@ void add_child(struct thread *t, tid_t pid) {
   free(child);
 }
 
+void remove_from_thread_child_list(struct thread *t, tid_t pid) {
+  struct child_pid *to_remove;
+  if (list_size(&t->child_list) > 0) {
+    // Iterate through the child_list
+    struct list_elem *e;
+    for (e = list_begin (&t->child_list); e != list_end (&t->child_list);
+        e = list_next (e))
+    {
+      struct child_pid *child_p = list_entry (e, struct child_pid, elem);
+      if (child_p->pid == pid) {
+        to_remove = child_p;
+        break;
+      }
+    }
+  }
+
+  if (to_remove) {
+    list_remove(&to_remove->elem);
+    free(to_remove);
+  }
+}
+
 int wait_on_tid(tid_t pid) {
   struct thread *cur = thread_current();
   int child_status = -1;
@@ -593,13 +611,22 @@ int wait_on_tid(tid_t pid) {
       // TODO: Clean up child's children, if any
       child_status = child->sys_call_status;
       list_remove (&child->allelem);
-      // remove child from child list
+      remove_from_thread_child_list(cur, pid);
       palloc_free_page (child);
     }
     else {
       // Otherwise, block until child exits
       sema_down(&cur->wait_sema);
       child_status = child->sys_call_status;
+
+      // Inform child's children of death and/or clean up zombie children
+      handle_children(child);
+      // Remove child from child list
+      remove_from_thread_child_list(cur, child->tid);
+      // Remove from all list
+      list_remove (&child->allelem);
+      // Free memory of child
+      palloc_free_page (child);
     }
   }
 

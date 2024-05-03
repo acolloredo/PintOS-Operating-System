@@ -161,6 +161,7 @@ void thread_foreach (thread_action_func *, void *);
 void add_child(struct thread *t, tid_t pid);
 int wait_on_tid(tid_t pid);
 void handle_children(struct thread *cur);
+void remove_from_thread_child_list(struct thread *t, tid_t pid);
 
 int thread_get_priority (void);
 void thread_set_priority (int);
