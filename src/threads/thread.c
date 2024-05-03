@@ -325,10 +325,6 @@ thread_exit (void)
   struct thread *cur = thread_current();
   list_remove (&thread_current()->allelem);
   struct thread *parent = get_thread_from_tid(cur->parent_tid);
-  // lock_acquire(&parent->wait_lock);
-  // parent->can_wake = true;
-  // cond_signal(&parent->wait_cond, &parent->wait_lock);
-  // lock_release(&parent->wait_lock);
   sema_up(&parent->wait_sema);
   cur->status = THREAD_DYING;
   schedule ();
@@ -559,17 +555,7 @@ int wait_on_tid(tid_t pid) {
   struct thread *child = get_thread_from_tid(pid);
   if (child) {
     sema_down(&cur->wait_sema);
-    // lock_acquire(&cur->wait_lock);
-    // while (!cur->can_wake) {
-    //   // Add metadata to thread struct about parent
-    //   // Think about interrupts/synch
-
-    //   // printf("WAIT!\n");
-    //   // cond_wait(&cur->wait_cond, &cur->wait_lock);
-    //   // printf("RELEASE!\n");
-    // }
     child_status = child->sys_call_status;
-    // lock_release(&cur->wait_lock);
   }
 
   return child_status;
