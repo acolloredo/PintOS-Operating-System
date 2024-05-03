@@ -8,6 +8,7 @@
 #include "threads/interrupt.h"
 #include "threads/intr-stubs.h"
 #include "threads/palloc.h"
+#include "threads/malloc.h"
 #include "threads/switch.h"
 #include "threads/synch.h"
 #include "threads/vaddr.h"
@@ -76,6 +77,7 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
+struct thread *get_thread_from_tid(tid_t tid);
 
 /** Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -198,6 +200,8 @@ thread_create (const char *name, int priority,
   struct switch_threads_frame *sf;
   tid_t tid;
 
+  struct thread *cur = thread_current();
+
   ASSERT (function != NULL);
 
   /* Allocate thread. */
@@ -208,6 +212,11 @@ thread_create (const char *name, int priority,
   /* Initialize thread. */
   init_thread (t, name, priority);
   tid = t->tid = allocate_tid ();
+
+  /* Initialize familial relations -- add new thread to 
+     parent's child list and set child's parent_tid */
+  add_child(cur, tid);
+  t->parent_tid = cur->tid;
 
   /* Stack frame for kernel_thread(). */
   kf = alloc_frame (t, sizeof *kf);
@@ -288,6 +297,8 @@ thread_current (void)
      have overflowed its stack.  Each thread has less than 4 kB
      of stack, so a few big automatic arrays or moderate
      recursion can cause stack overflow. */
+  // if (t->status != THREAD_RUNNING)
+  //   printf("THREAD STATUS IS: %d", t->status);
   ASSERT (is_thread (t));
   ASSERT (t->status == THREAD_RUNNING);
 
@@ -316,8 +327,11 @@ thread_exit (void)
      and schedule another process.  That process will destroy us
      when it calls thread_schedule_tail(). */
   intr_disable ();
+  struct thread *cur = thread_current();
   list_remove (&thread_current()->allelem);
-  thread_current ()->status = THREAD_DYING;
+  struct thread *parent = get_thread_from_tid(cur->parent_tid);
+  sema_up(&parent->wait_sema);
+  cur->status = THREAD_DYING;
   schedule ();
   NOT_REACHED ();
 }
@@ -514,10 +528,63 @@ init_thread (struct thread *t, const char *name, int priority)
   list_init(&t->file_descrip_list);
   t->sys_call_status = 0;
   t->next_fd = 2;
+  t->parent_tid = -1;
+  // t->can_wake = false;
+
+  list_init(&t->child_list);
+  // lock_init(&t->wait_lock);
+  // cond_init(&t->wait_cond);
+  sema_init(&t->wait_sema, 0);
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);
   intr_set_level (old_level);
+}
+
+/** Adds a child pid to the thread "t"s child_list. */
+void add_child(struct thread *t, tid_t pid) {
+  struct child_pid *child = malloc(sizeof *child);
+  // printf("ADDING CHILD %d to thread %d\n", pid, t->tid);
+  if (child != NULL) {
+      //must free later
+      child->pid = pid;
+      child->waiting = false;
+      list_push_back(&t->child_list, &child->elem);
+      return;
+  }
+  free(child);
+}
+
+int wait_on_tid(tid_t pid) {
+  struct thread *cur = thread_current();
+  int child_status = -1;
+
+  struct thread *child = get_thread_from_tid(pid);
+  if (child) {
+    sema_down(&cur->wait_sema);
+    child_status = child->sys_call_status;
+  }
+
+  return child_status;
+}
+
+struct thread *get_thread_from_tid(tid_t tid) {
+  struct list_elem *e;
+  struct thread *thr;
+
+  enum intr_level old_level = intr_disable();
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+      e = list_next (e))
+  {
+  struct thread *t = list_entry (e, struct thread, allelem);
+  if (t->tid == tid) {
+    thr = t;
+    break;
+  }
+  }
+  intr_set_level(old_level);
+
+  return thr;
 }
 
 /** Allocates a SIZE-byte frame at the top of thread T's stack and
@@ -588,6 +655,7 @@ thread_schedule_tail (struct thread *prev)
      palloc().) */
   if (prev != NULL && prev->status == THREAD_DYING && prev != initial_thread) 
     {
+      // free some stuff in here probably
       ASSERT (prev != cur);
       palloc_free_page (prev);
     }

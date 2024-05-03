@@ -135,6 +135,9 @@ syscall_handler(struct intr_frame *f UNUSED)
   is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
+  // Current thread for use in syscalls
+  struct thread *t = thread_current();
+
   // struct file *file_p;
   int fd;
   void *buffer_p;
@@ -154,10 +157,16 @@ syscall_handler(struct intr_frame *f UNUSED)
   struct file *file_p;
   off_t bytes_written = 0;
 
+  // Args and Returns for WAIT
+  pid_t pid;
+  int child_status;
+
   switch (sys_call_num){
+
     case SYS_HALT:
       shutdown_power_off();
       break;
+
     case SYS_EXIT:
       pop_gen(&f->esp, &status, sizeof status);
       // verify_mem(&status);
@@ -166,14 +175,29 @@ syscall_handler(struct intr_frame *f UNUSED)
       // process_exit();
       thread_exit();
       break;
+
     case SYS_EXEC:
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
       verify_mem(cmd_line);
-      // TODO EXEC
+
+      pid = process_execute(cmd_line);
+      if (pid == TID_ERROR) {
+        call_exit();
+        break;
+      }
+
+      // Add the pid to some list in thread structure
+      add_child(t, pid);
+      
+      // Return pid by placing in eax
+      f->eax = pid;
       break;
     case SYS_WAIT:
-      // welp
+      pop_gen(&f->esp, &pid, sizeof pid);
+      child_status = process_wait(pid);
+      f->eax = child_status;
       break;
+
     case SYS_CREATE:
       pop_gen(&f->esp, &file_name, sizeof file_name);
       pop_gen(&f->esp, &inital_size, sizeof inital_size);
@@ -361,7 +385,8 @@ struct file_descrip *find_file(struct list *list, int fd){
 void call_exit(){
   struct thread *t = thread_current();
   t->sys_call_status = -1;
-  process_exit();
+  thread_exit();
+  // process_exit();
 }
 
 void verify_mem(const void *vaddr){

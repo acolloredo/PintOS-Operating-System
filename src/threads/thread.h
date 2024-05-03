@@ -99,7 +99,15 @@ struct thread
     int sys_call_status;
     struct list file_descrip_list;
     int next_fd;
+
+    // list of children
+    struct list child_list;
+
+    // Synch primitive for waiting
+    struct semaphore wait_sema;
     
+    // tid of parent thread
+    tid_t parent_tid;
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -120,6 +128,12 @@ struct file_descrip {
   struct file *file_obj;
   int fd; 
   struct list_elem list_elem;
+};
+
+struct child_pid {
+   tid_t pid;
+   bool waiting;
+   struct list_elem elem;
 };
 
 /** If false (default), use round-robin scheduler.
@@ -149,6 +163,9 @@ void thread_yield (void);
 /** Performs some operation on thread t, given auxiliary data AUX. */
 typedef void thread_action_func (struct thread *t, void *aux);
 void thread_foreach (thread_action_func *, void *);
+
+void add_child(struct thread *t, tid_t pid);
+int wait_on_tid(tid_t pid);
 
 int thread_get_priority (void);
 void thread_set_priority (int);

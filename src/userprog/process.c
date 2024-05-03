@@ -36,6 +36,8 @@ tid_t process_execute(const char *file_name)
   char *fn_copy;
   tid_t tid;
 
+  // printf("EXECUTING PROCESS %s\n", file_name);
+
   /* Make a copy of FILE_NAME.
      Otherwise there's a race between the caller and load(). */
   fn_copy = palloc_get_page(0);
@@ -44,9 +46,11 @@ tid_t process_execute(const char *file_name)
   strlcpy(fn_copy, file_name, PGSIZE);
 
   /* Create a new thread to execute FILE_NAME. */
+  //printf("BEFORE THREAD CREATE\n");
   tid = thread_create(file_name, PRI_DEFAULT, start_process, fn_copy);
   if (tid == TID_ERROR)
     palloc_free_page(fn_copy);
+
   return tid;
 }
 
@@ -90,11 +94,36 @@ start_process(void *file_name_)
 
    This function will be implemented in problem 2-2.  For now, it
    does nothing. */
-int process_wait(tid_t child_tid UNUSED)
+int process_wait(tid_t child_tid)
 {
-  printf("process wait\n");
-  while (true);
-  // return -1;
+  // Iterate through child list, see if child_tid is in there
+  // Return -1 if it isn't, or if waiting bool is true
+  // If child is in there, iterate through all_threads and look for the pid
+  // When found, block on a cond var that waits until thread dies
+  struct thread *cur = thread_current();
+  bool found_child = false;
+  int child_status = -1;
+  // printf("IN PROCESS WAIT\n");
+
+  struct list_elem *e;
+  for (e = list_begin (&cur->child_list); e != list_end (&cur->child_list);
+      e = list_next (e))
+  {
+    struct child_pid *child = list_entry (e, struct child_pid, elem);
+    if (child->pid == child_tid) {
+      if (child->waiting)
+        return -1;
+      found_child = true;
+      child->waiting = true;
+      child_status = wait_on_tid(child_tid);
+      break;
+    }
+  }
+
+  if (!found_child)
+    return -1;
+
+  return child_status;
 }
 
 /** Free the current process's resources. */
