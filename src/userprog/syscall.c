@@ -160,10 +160,11 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_EXIT:
       pop_gen(&f->esp, &status, sizeof status);
-      verify_mem(&status);
+      // verify_mem(&status);
       t->sys_call_status = status;
       // printf("EXITING");
-      process_exit();
+      // process_exit();
+      thread_exit();
       break;
 
     case SYS_EXEC:
@@ -244,13 +245,14 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("FLOAT OUT %d\n", float_out);
 
   // printf("system call!\n");
-  thread_exit();
+  // thread_exit();
 }
 
 void call_exit(){
   struct thread *t = thread_current();
   t->sys_call_status = -1;
-  process_exit();
+  thread_exit();
+  // process_exit();
 }
 
 void verify_mem(const void *vaddr){
