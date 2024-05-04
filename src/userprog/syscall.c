@@ -46,6 +46,7 @@ void *memcpy_push(void *esp_, const void *src_, size_t size)
 
 void *push_str(void **esp, char *string)
 {
+  // verify_mem(*esp);
   size_t len = strlen(string) + 1;
   void *mem_start = memcpy_push(*esp, string, len);
   *esp -= len;
@@ -55,6 +56,7 @@ void *push_str(void **esp, char *string)
 // RETURNS THE ADDRESS AT WHERE THE MEMORY WAS SAVED ON STACK
 void *push_gen(void **esp, void *src, size_t size)
 {
+  // verify_mem(*esp);
   void *mem_start = memcpy_push(*esp, src, size);
   *esp -= size;
   return mem_start;
@@ -71,6 +73,7 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size)
 
   while (size-- > 0)
   {
+    verify_mem(esp);
     *dst++ = *esp++;
   }
 
@@ -85,6 +88,7 @@ push_gen(f, &int_input, sizeof int_input)
 
 void *pop_gen(void **esp, void *dst, size_t size)
 {
+  verify_mem(*esp);
   char *pointer = memcpy_pop(*esp, dst, size);
   *esp += size;
   return pointer;
@@ -92,6 +96,7 @@ void *pop_gen(void **esp, void *dst, size_t size)
 
 void *pop_str(void **esp, void *dst)
 {
+  // verify_mem(*esp);
   size_t size = strlen(dst);
   void *pointer = memcpy_pop(*esp, dst, size);
   *esp += size;
@@ -126,8 +131,8 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("POST POP\n");
   // hex_dump(0, f->esp, 20, true);
 
-  if (is_mem_safe(&f->esp) == false){
-    // TODO 
+  if (is_mem_safe(f->esp) == false){
+    call_exit();
   }
 
   int sys_call_num = 0;
@@ -136,7 +141,7 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("syscall num is: %d\n", sys_call_num);
 
   // Current thread for use in syscalls
-  struct thread *t = thread_current();
+  // struct thread *t = thread_current();
 
   // struct file *file_p;
   int fd;
@@ -145,7 +150,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int status = -1;
 
-  char *cmd_line = NULL;
+  char **cmd_line;
 
   const char *file_name; 
   unsigned inital_size;
@@ -162,7 +167,6 @@ syscall_handler(struct intr_frame *f UNUSED)
   int child_status;
 
   switch (sys_call_num){
-
     case SYS_HALT:
       shutdown_power_off();
       break;
@@ -170,24 +174,25 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_EXIT:
       pop_gen(&f->esp, &status, sizeof status);
       // verify_mem(&status);
-      struct thread *t = thread_current();
-      t->sys_call_status = status;
+      // struct thread *thtread = thread_current();
+      thread->sys_call_status = status;
       // process_exit();
       thread_exit();
       break;
 
     case SYS_EXEC:
+      // hex_dump(0, f->esp, 20, true);
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
-      verify_mem(cmd_line);
+      verify_mem(*cmd_line);
 
-      pid = process_execute(cmd_line);
+      pid = process_execute(*cmd_line);
       if (pid == TID_ERROR) {
         call_exit();
         break;
       }
 
       // Add the pid to some list in thread structure
-      add_child(t, pid);
+      // add_child(thread, pid);
       
       // Return pid by placing in eax
       f->eax = pid;
@@ -201,7 +206,7 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_CREATE:
       pop_gen(&f->esp, &file_name, sizeof file_name);
       pop_gen(&f->esp, &inital_size, sizeof inital_size);
-      is_mem_safe(file_name);
+      verify_mem(file_name);
       // is_mem_safe(&inital_size);
       acquire_file_lock();
       bool create_output = filesys_create(file_name, inital_size);
@@ -210,7 +215,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
     case SYS_REMOVE:
       pop_gen(&f->esp, &file, sizeof file);
-      is_mem_safe(file);
+      verify_mem(file);
       acquire_file_lock();
       bool remove_output = filesys_remove(file);
       release_file_lock();
@@ -219,7 +224,7 @@ syscall_handler(struct intr_frame *f UNUSED)
     // WHAT IF YOU OPEN A FILE THAT IS ALREADY OPENED?
     case SYS_OPEN:
       pop_gen(&f->esp, &file, sizeof file);
-      is_mem_safe(file);
+      verify_mem(file);
       // open(file);
       acquire_file_lock();
       struct file *file_obj = filesys_open(file);
@@ -258,13 +263,14 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
     case SYS_READ:
       pop_gen(&f->esp, &fd, sizeof fd);
-      pop_gen(&f->esp, &buffer_p, size);
+      // pop_gen(&f->esp, &buffer_p, size);
+      pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
       pop_gen(&f->esp, &size, sizeof size);
       // verify_mem(&fd);
       // verify_mem(&size);
       verify_buffer(buffer_p, size); 
 
-      thread = thread_current();
+      // thread = thread_current();
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
 
       if (file_descrip_obj == NULL){
@@ -360,6 +366,7 @@ syscall_handler(struct intr_frame *f UNUSED)
     default:
       // WHAT TO DO IF SYSCALL IS AN ODD NUMBER
       printf("NOT A WRITE SYSCALL\n");
+      call_exit();
       break;
   }
 

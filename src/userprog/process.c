@@ -59,6 +59,7 @@ tid_t process_execute(const char *file_name)
 static void
 start_process(void *file_name_)
 {
+  // verify_mem(file_name_);
   char *file_name = file_name_;
   struct intr_frame if_;
   bool success;
@@ -261,6 +262,8 @@ static bool load_segment(struct file *file, off_t ofs, uint8_t *upage,
    Returns true if successful, false otherwise. */
 bool load(const char *file_name, void (**eip)(void), void **esp)
 {
+  // verify_mem(file_name);
+  // verify_mem(*esp);
   struct thread *t = thread_current();
   struct Elf32_Ehdr ehdr;
   struct file *file = NULL;
