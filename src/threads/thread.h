@@ -12,7 +12,8 @@ enum thread_status
     THREAD_RUNNING,     /**< Running thread. */
     THREAD_READY,       /**< Not running but ready to run. */
     THREAD_BLOCKED,     /**< Waiting for an event to trigger. */
-    THREAD_DYING        /**< About to be destroyed. */
+    THREAD_DYING,       /**< About to be destroyed. */
+    THREAD_ZOMBIE       /**< Finished running, but not destroyed. */
   };
 
 /** Thread identifier type.
@@ -105,6 +106,7 @@ struct thread
 
     // Synch primitive for waiting
     struct semaphore wait_sema;
+    tid_t waiting_child_tid;
     
     // tid of parent thread
     tid_t parent_tid;
@@ -166,6 +168,8 @@ void thread_foreach (thread_action_func *, void *);
 
 void add_child(struct thread *t, tid_t pid);
 int wait_on_tid(tid_t pid);
+void handle_children(struct thread *cur);
+void remove_from_thread_child_list(struct thread *t, tid_t pid);
 
 int thread_get_priority (void);
 void thread_set_priority (int);

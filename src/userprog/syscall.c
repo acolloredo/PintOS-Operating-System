@@ -163,8 +163,10 @@ syscall_handler(struct intr_frame *f UNUSED)
   off_t bytes_written = 0;
 
   // Args and Returns for WAIT
-  pid_t pid;
+  pid_t wait_pid = -1;
   int child_status;
+
+  pid_t pid;
 
   switch (sys_call_num){
     case SYS_HALT:
@@ -190,16 +192,14 @@ syscall_handler(struct intr_frame *f UNUSED)
         call_exit();
         break;
       }
-
-      // Add the pid to some list in thread structure
-      // add_child(thread, pid);
       
       // Return pid by placing in eax
       f->eax = pid;
       break;
     case SYS_WAIT:
-      pop_gen(&f->esp, &pid, sizeof pid);
-      child_status = process_wait(pid);
+      // printf("about to pop from stack for wait syscall\n");
+      pop_gen(&f->esp, &wait_pid, sizeof wait_pid);
+      child_status = process_wait(wait_pid);
       f->eax = child_status;
       break;
 

@@ -116,6 +116,7 @@ int process_wait(tid_t child_tid)
         return -1;
       found_child = true;
       child->waiting = true;
+      cur->waiting_child_tid = child->pid;
       child_status = wait_on_tid(child_tid);
       break;
     }
