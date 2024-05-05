@@ -13,6 +13,9 @@
 #include "userprog/process.h"
 #include "threads/vaddr.h"
 #include "filesys/filesys.h"
+#include "userprog/file_lock.h"
+#include "threads/malloc.h"
+
 
 static void syscall_handler(struct intr_frame *);
 bool is_mem_safe(const void *vaddr);
@@ -20,6 +23,7 @@ bool is_mem_safe(const void *vaddr);
 void verify_buffer(const void *vaddr, size_t size);
 void verify_mem(const void *vaddr);
 void call_exit(void);
+struct file_descrip *find_file(struct list *list, int fd);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {
@@ -132,9 +136,6 @@ syscall_handler(struct intr_frame *f UNUSED)
   is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
-  // Current thread for use in syscalls
-  struct thread *t = thread_current();
-
   // struct file *file_p;
   int fd;
   void *buffer_p;
@@ -148,6 +149,12 @@ syscall_handler(struct intr_frame *f UNUSED)
   unsigned inital_size;
 
   const char *file;
+
+  struct file_descrip *file_descrip_obj;
+  struct thread *thread = thread_current();
+  unsigned position = 0;
+  struct file *file_p;
+  off_t bytes_written = 0;
 
   // Args and Returns for WAIT
   pid_t wait_pid = -1;
@@ -163,15 +170,11 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_EXIT:
       pop_gen(&f->esp, &status, sizeof status);
-      // verify_mem(&status);
-      t->sys_call_status = status;
-      // printf("EXITING");
-      // process_exit();
+      thread->sys_call_status = status;
       thread_exit();
       break;
 
     case SYS_EXEC:
-      // printf("in exec\n");
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
       verify_mem(*cmd_line);
 
@@ -185,21 +188,30 @@ syscall_handler(struct intr_frame *f UNUSED)
       f->eax = pid;
       break;
     case SYS_WRITE:
-      // printf("I AM WRITING\n");
-      // WRITE NEEDS TO VALIDATE THE WHOLE BUFFER
       pop_gen(&f->esp, &fd, sizeof fd);
       pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
       pop_gen(&f->esp, &size, sizeof size);
-      
-      // verify_mem(&fd);
-      // verify_mem(&size);
-      verify_buffer(buffer_p, size);
 
-      if (fd == 1){
+      verify_buffer(buffer_p, size);
+      
+      if (fd == 0){
+        f->eax = -1;
+        break;
+      } else if (fd == 1){
         putbuf(buffer_p, size);
+        bytes_written = size;
       } else {
-        // write(fd, buffer_p, size);
+        file_descrip_obj = find_file(&thread->file_descrip_list, fd);
+        if (file_descrip_obj == NULL){
+          // call_exit();
+          f->eax = -1;
+          break;
+        }
+        acquire_file_lock();
+        bytes_written = file_write(file_descrip_obj->file_obj, buffer_p, size);
+        release_file_lock();
       }
+      f->eax = bytes_written;
       break;
 
     case SYS_WAIT:
@@ -286,4 +298,17 @@ bool is_mem_safe(const void *vaddr){
     return false;
   }
   return true;
+}
+
+struct file_descrip *find_file(struct list *list, int fd){
+  struct file_descrip *output = NULL;
+  struct list_elem *curr = list_begin(list);
+  while (list_end(list) != curr){
+    struct file_descrip *curr_obj = list_entry(curr, struct file_descrip, list_elem);
+    if (curr_obj->fd == fd){
+      output = curr_obj;
+      break;
+    }
+  }
+  return output;
 }
