@@ -157,7 +157,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   const char *file;
   struct file_descrip *file_descrip_obj;
-  struct thread *thread = thread_current();
+  struct thread *thread;
   unsigned position = 0;
   struct file *file_p;
   off_t bytes_written = 0;
@@ -174,6 +174,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_EXIT:
+      thread = thread_current();
       pop_gen(&f->esp, &status, sizeof status);
       // verify_mem(&status);
       // struct thread *thtread = thread_current();
@@ -223,6 +224,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
     // WHAT IF YOU OPEN A FILE THAT IS ALREADY OPENED?
     case SYS_OPEN:
+      thread = thread_current();
+
       pop_gen(&f->esp, &file, sizeof file);
       verify_mem(file);
       // open(file);
@@ -262,6 +265,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       f->eax = output;
       break;
     case SYS_READ:
+      thread = thread_current();
+
       pop_gen(&f->esp, &fd, sizeof fd);
       // pop_gen(&f->esp, &buffer_p, size);
       pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
@@ -295,6 +300,8 @@ syscall_handler(struct intr_frame *f UNUSED)
 
       // printf("I AM WRITING\n");
       // WRITE NEEDS TO VALIDATE THE WHOLE BUFFER
+      thread = thread_current();
+      
       pop_gen(&f->esp, &fd, sizeof fd);
       pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
       pop_gen(&f->esp, &size, sizeof size);
@@ -336,6 +343,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       release_file_lock();
       break;
     case SYS_TELL:
+      thread = thread_current();
+
       pop_gen(&f->esp, &fd, sizeof fd);
       // verify_mem(&fd);
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
@@ -350,6 +359,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       f->eax = tell_output;
       break;
     case SYS_CLOSE:
+      thread = thread_current();
+
       pop_gen(&f->esp, &fd, sizeof fd);
       // verify_mem(&fd);
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
