@@ -222,23 +222,25 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_CREATE:
-      
       pop_gen(&f->esp, &file_name, sizeof file_name);
       pop_gen(&f->esp, &inital_size, sizeof inital_size);
       is_mem_safe(file_name);
-      is_mem_safe(&inital_size);
-      // create(file_name, inital_size);
-      bool result = filesys_create(file_name, inital_size);
-      if (result == false){
-        call_exit();
-      }
+
+      acquire_file_lock();
+      bool create_output = filesys_create(file_name, inital_size);
+      release_file_lock();
+      f->eax = create_output;
       break;
+
     case SYS_REMOVE:
-      
       pop_gen(&f->esp, &file, sizeof file);
       is_mem_safe(file);
-      // remove(file);
+      acquire_file_lock();
+      bool remove_output = filesys_remove(file);
+      release_file_lock();
+      f->eax = remove_output;
       break;
+
     case SYS_OPEN:
       pop_gen(&f->esp, &file, sizeof file);
       is_mem_safe(file);
