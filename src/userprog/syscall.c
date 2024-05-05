@@ -262,14 +262,31 @@ syscall_handler(struct intr_frame *f UNUSED)
       f->eax = file_descrip_obj->fd;
       break;
 
+    case SYS_CLOSE:
+      pop_gen(&f->esp, &fd, sizeof fd);
+      // verify_mem(&fd);
+      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
+      if (file_descrip_obj == NULL){
+        call_exit();
+      }
+      acquire_file_lock();
+      file_close(file_descrip_obj->file_obj);
+      release_file_lock();
+      list_remove(&file_descrip_obj->list_elem);
+      // palloc_free_page(file_descrip_obj);
+      free(file_descrip_obj);
+      break;
+
     case SYS_FILESIZE:
       
       pop_gen(&f->esp, &fd, sizeof fd);
       is_mem_safe(&fd);
       // filesize(fd);
       break;
+
     default:
       // printf("NOT A WRITE SYSCALL\n");
+      call_exit();
       break;
   }
 
