@@ -244,8 +244,24 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_OPEN:
       pop_gen(&f->esp, &file, sizeof file);
       is_mem_safe(file);
-      // open(file);
+
+      acquire_file_lock();
+      struct file *file_obj = filesys_open(file);
+      release_file_lock();
+      if (file_obj == NULL){
+        f->eax = -1;
+        break;
+      }
+      
+      file_descrip_obj = malloc(sizeof(struct file_descrip));
+      file_descrip_obj->fd = thread->next_fd;
+      thread->next_fd += 1;
+      file_descrip_obj->file_obj = file_obj;
+      list_push_back(&thread->file_descrip_list, &file_descrip_obj->list_elem);
+
+      f->eax = file_descrip_obj->fd;
       break;
+
     case SYS_FILESIZE:
       
       pop_gen(&f->esp, &fd, sizeof fd);
