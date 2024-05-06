@@ -95,6 +95,11 @@ struct thread *get_thread_from_tid(tid_t tid);
 void
 thread_init (void) 
 {
+
+  if (!(intr_get_level () == INTR_OFF)) {
+    printf("ASSERT FAIL IN THREAD_INIT");
+  }
+
   ASSERT (intr_get_level () == INTR_OFF);
 
   lock_init (&tid_lock);
@@ -249,6 +254,11 @@ void
 thread_block (void) 
 {
   ASSERT (!intr_context ());
+
+  if (!(intr_get_level () == INTR_OFF)) {
+    printf("ASSERT FAIL IN THREAD_BLOCK");
+  }
+
   ASSERT (intr_get_level () == INTR_OFF);
 
   thread_current ()->status = THREAD_BLOCKED;
@@ -408,6 +418,10 @@ void
 thread_foreach (thread_action_func *func, void *aux)
 {
   struct list_elem *e;
+
+  if (!(intr_get_level () == INTR_OFF)) {
+    printf("ASSERT FAIL IN THREAD_FOREACH");
+  }
 
   ASSERT (intr_get_level () == INTR_OFF);
 
@@ -733,6 +747,10 @@ thread_schedule_tail (struct thread *prev)
 {
   struct thread *cur = running_thread ();
   
+  if (!(intr_get_level () == INTR_OFF)) {
+    printf("ASSERT FAIL IN THREAD_SCHEDULE_TAIL");
+  }
+  
   ASSERT (intr_get_level () == INTR_OFF);
 
   /* Mark us as running. */
@@ -772,6 +790,10 @@ schedule (void)
   struct thread *cur = running_thread ();
   struct thread *next = next_thread_to_run ();
   struct thread *prev = NULL;
+
+  if (!(intr_get_level () == INTR_OFF)) {
+    printf("ASSERT FAIL IN SCHEDULE");
+  }
 
   ASSERT (intr_get_level () == INTR_OFF);
   ASSERT (cur->status != THREAD_RUNNING);
