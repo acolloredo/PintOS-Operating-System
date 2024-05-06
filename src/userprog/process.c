@@ -160,15 +160,15 @@ void process_exit(void)
   // get the file_descrip object
   // close the file object
   // page free that object
-  struct list_elem *curr_elem = list_begin(&cur->file_descrip_list);
-  while (curr_elem != list_end(&cur->file_descrip_list)){
-    struct list_elem *next = list_remove(curr_elem);
-    struct file_descrip *file_descrip_obj = list_entry(curr_elem, struct file_descrip, list_elem);
-    file_close(file_descrip_obj->file_obj);
-    // palloc_free_page(file_descrip_obj);
-    free(file_descrip_obj);
-    curr_elem = next;
-  }
+  // struct list_elem *curr_elem = list_begin(&cur->file_descrip_list);
+  // while (curr_elem != list_end(&cur->file_descrip_list)){
+  //   struct list_elem *next = list_remove(curr_elem);
+  //   struct file_descrip *file_descrip_obj = list_entry(curr_elem, struct file_descrip, list_elem);
+  //   file_close(file_descrip_obj->file_obj);
+  //   // palloc_free_page(file_descrip_obj);
+  //   free(file_descrip_obj);
+  //   curr_elem = next;
+  // }
 
 
   /* Destroy the current process's page directory and switch back
