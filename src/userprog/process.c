@@ -19,6 +19,7 @@
 #include "threads/palloc.h"
 #include "threads/thread.h"
 #include "threads/vaddr.h"
+#include "userprog/file_lock.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -93,6 +94,8 @@ start_process(void *file_name_)
 
    This function will be implemented in problem 2-2.  For now, it
    does nothing. */
+
+// TODO IF ITS HITTING THE FAN, PUT INTR DISABLES HERE
 int process_wait(tid_t child_tid)
 {
   // Iterate through child list, see if child_tid is in there
@@ -114,6 +117,7 @@ int process_wait(tid_t child_tid)
         return -1;
       found_child = true;
       child->waiting = true;
+      cur->waiting_child_tid = child->pid;
       child_status = wait_on_tid(child_tid);
       break;
     }
@@ -271,7 +275,9 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
   strlcpy(t->name, file_name, 16);
 
   /* Open executable file. */
+  acquire_file_lock();
   file = filesys_open(file_name);
+  
   if (file == NULL)
   {
     printf("load: %s: open failed\n", file_name);
@@ -350,6 +356,7 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
 
 done:
   /* We arrive here whether the load is successful or not. */
+  release_file_lock();
   file_close(file);
   return success;
 }

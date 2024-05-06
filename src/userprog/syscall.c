@@ -155,6 +155,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   // Args and Returns for WAIT
   pid_t pid;
+  pid_t wait_pid = -1;
   int child_status;
   struct thread *thread;
   struct file_descrip *file_descrip_obj;
@@ -228,8 +229,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_WAIT:
-      pop_gen(&f->esp, &pid, sizeof pid);
-      child_status = process_wait(pid);
+      pop_gen(&f->esp, &wait_pid, sizeof wait_pid);
+      child_status = process_wait(wait_pid);
       f->eax = child_status;
       break;
 
