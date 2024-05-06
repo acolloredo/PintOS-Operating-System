@@ -19,5 +19,6 @@ void *pop_str(void **esp, void *dst);
 void *pop_gen(void **esp, void *dst, size_t size);
 
 void verify_mem(const void *vaddr);
+void call_exit(void);
 
 #endif /**< userprog/syscall.h */

@@ -103,7 +103,6 @@ thread_init (void)
   list_init(&sleep_list);
 
   init_file_lock();
-  // malloc_init();
 
   /* Set up a thread structure for the running thread. */
   initial_thread = running_thread ();
@@ -331,10 +330,10 @@ thread_exit (void)
 
   intr_disable ();
   struct thread *cur = thread_current();
-
   if (cur->parent_tid != -1) {
     // There is a parent thread
     struct thread *parent = get_thread_from_tid(cur->parent_tid);
+    sema_up(&parent->child_init_semaphore);
 
     if (parent->waiting_child_tid != cur->tid) {
       // Parent is not waiting on a child or parent is waiting
@@ -551,7 +550,7 @@ init_thread (struct thread *t, const char *name, int priority)
   t->priority = priority;
   t->magic = THREAD_MAGIC;
   sema_init(&t->thread_sem, 0);
-  
+
   list_init(&t->file_descrip_list);
   t->sys_call_status = 0;
   t->next_fd = 2;
@@ -563,6 +562,7 @@ init_thread (struct thread *t, const char *name, int priority)
   // lock_init(&t->wait_lock);
   // cond_init(&t->wait_cond);
   sema_init(&t->wait_sema, 0);
+  sema_init(&t->child_init_semaphore, 0);
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);

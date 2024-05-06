@@ -12,7 +12,7 @@ enum thread_status
     THREAD_RUNNING,     /**< Running thread. */
     THREAD_READY,       /**< Not running but ready to run. */
     THREAD_BLOCKED,     /**< Waiting for an event to trigger. */
-    THREAD_DYING,       /**< About to be destroyed. */
+    THREAD_DYING,        /**< About to be destroyed. */
     THREAD_ZOMBIE       /**< Finished running, but not destroyed. */
   };
 
@@ -101,10 +101,11 @@ struct thread
     struct list file_descrip_list;
     int next_fd;
 
-    // list of children
+    // // list of children
     struct list child_list;
 
     // Synch primitive for waiting
+    struct semaphore child_init_semaphore;
     struct semaphore wait_sema;
     tid_t waiting_child_tid;
     
@@ -180,5 +181,7 @@ int thread_get_recent_cpu (void);
 int thread_get_load_avg (void);
 
 void thread_sleep(int64_t ticks);
+
+struct thread *get_thread_from_tid(tid_t tid);
 
 #endif /**< threads/thread.h */
