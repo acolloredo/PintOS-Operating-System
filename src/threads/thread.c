@@ -330,6 +330,7 @@ thread_exit (void)
   if (cur->parent_tid != -1) {
     // There is a parent thread
     struct thread *parent = get_thread_from_tid(cur->parent_tid);
+    sema_up(&parent->child_init_semaphore);
 
     if (parent->waiting_child_tid != cur->tid) {
       // Parent is not waiting on a child or parent is waiting
@@ -559,6 +560,7 @@ init_thread (struct thread *t, const char *name, int priority)
   // lock_init(&t->wait_lock);
   // cond_init(&t->wait_cond);
   sema_init(&t->wait_sema, 0);
+  sema_init(&t->child_init_semaphore, 0);
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);

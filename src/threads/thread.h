@@ -105,6 +105,7 @@ struct thread
     struct list child_list;
 
     // Synch primitive for waiting
+    struct semaphore child_init_semaphore;
     struct semaphore wait_sema;
     tid_t waiting_child_tid;
     
@@ -180,5 +181,7 @@ int thread_get_recent_cpu (void);
 int thread_get_load_avg (void);
 
 void thread_sleep(int64_t ticks);
+
+struct thread *get_thread_from_tid(tid_t tid);
 
 #endif /**< threads/thread.h */

@@ -123,7 +123,7 @@ kill (struct intr_frame *f)
 static void
 page_fault (struct intr_frame *f) 
 {
-  // call_exit();
+  call_exit();
 
   bool not_present;  /**< True: not-present page, false: writing r/o page. */
   bool write;        /**< True: access was write, false: access was read. */

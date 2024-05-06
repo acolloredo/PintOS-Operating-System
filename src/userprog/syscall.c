@@ -183,10 +183,10 @@ syscall_handler(struct intr_frame *f UNUSED)
       verify_buffer(cmd_line, sizeof cmd_line);
 
       pid = process_execute(cmd_line);
-      if (pid == TID_ERROR) {
-        call_exit();
-        break;
-      }
+      // if (pid == TID_ERROR) {
+      //   call_exit();
+      //   break;
+      // }
 
       // Add the pid to some list in thread structure
       // add_child(t, pid);

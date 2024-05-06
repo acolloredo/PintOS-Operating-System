@@ -20,6 +20,7 @@
 #include "threads/thread.h"
 #include "threads/vaddr.h"
 #include "userprog/file_lock.h"
+#include "threads/malloc.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -48,8 +49,17 @@ tid_t process_execute(const char *file_name)
   /* Create a new thread to execute FILE_NAME. */
   //printf("BEFORE THREAD CREATE\n");
   tid = thread_create(file_name, PRI_DEFAULT, start_process, fn_copy);
-  if (tid == TID_ERROR)
+  struct thread *thread = thread_current();
+  // printf("parent thread name %s\n",thread->name);
+  sema_down(&thread->child_init_semaphore);
+  struct thread *child_thread = get_thread_from_tid(tid);
+  if (tid == TID_ERROR){
     palloc_free_page(fn_copy);
+  }
+
+  if (child_thread->sys_call_status == -1){
+    tid = -1;
+  }
 
   return tid;
 }
@@ -59,6 +69,7 @@ tid_t process_execute(const char *file_name)
 static void
 start_process(void *file_name_)
 {
+  
   char *file_name = file_name_;
   struct intr_frame if_;
   bool success;
@@ -70,10 +81,17 @@ start_process(void *file_name_)
   if_.eflags = FLAG_IF | FLAG_MBS;
   success = load(file_name, &if_.eip, &if_.esp);
 
+  struct thread *current_thread = thread_current();
+  // printf("CHILD thread name %s\n",current_thread->name);
+  struct thread *parent_thread = get_thread_from_tid(current_thread->parent_tid);
+  // printf("PARENT thread name %s\n",parent_thread->name);
+
   /* If load failed, quit. */
   palloc_free_page(file_name);
   if (!success)
     thread_exit();
+
+  sema_up(&parent_thread->child_init_semaphore);
 
   /* Start the user process by simulating a return from an
      interrupt, implemented by intr_exit (in
@@ -136,6 +154,22 @@ void process_exit(void)
   uint32_t *pd;
 
   printf("%s: exit(%d)\n", cur->name, cur->sys_call_status);
+
+  // iterate through file descrip list
+  // remove an element
+  // get the file_descrip object
+  // close the file object
+  // page free that object
+  struct list_elem *curr_elem = list_begin(&cur->file_descrip_list);
+  while (curr_elem != list_end(&cur->file_descrip_list)){
+    struct list_elem *next = list_remove(curr_elem);
+    struct file_descrip *file_descrip_obj = list_entry(curr_elem, struct file_descrip, list_elem);
+    file_close(file_descrip_obj->file_obj);
+    // palloc_free_page(file_descrip_obj);
+    free(file_descrip_obj);
+    curr_elem = next;
+  }
+
 
   /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */
@@ -281,6 +315,7 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
   if (file == NULL)
   {
     printf("load: %s: open failed\n", file_name);
+    t->sys_call_status = -1;
     goto done;
   }
 
