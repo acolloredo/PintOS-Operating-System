@@ -186,7 +186,7 @@ syscall_handler(struct intr_frame *f UNUSED)
     case SYS_EXEC:
       // hex_dump(0, f->esp, 20, true);
       pop_gen(&f->esp, cmd_line, sizeof cmd_line);
-      verify_mem(*cmd_line);
+      verify_buffer(*cmd_line, sizeof cmd_line);
 
       pid = process_execute(*cmd_line);
       if (pid == TID_ERROR) {
@@ -236,7 +236,6 @@ syscall_handler(struct intr_frame *f UNUSED)
         f->eax = -1;
         break;
       }
-      thread = thread_current();
       // create struct
       // file_descrip_obj = palloc_get_page(PAL_ZERO);
       file_descrip_obj = malloc(sizeof(struct file_descrip));

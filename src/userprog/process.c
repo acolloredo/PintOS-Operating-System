@@ -20,6 +20,7 @@
 #include "threads/thread.h"
 #include "threads/vaddr.h"
 #include "threads/malloc.h"
+#include "userprog/file_lock.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -293,6 +294,7 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
   strlcpy(t->name, file_name, 16);
 
   /* Open executable file. */
+  acquire_file_lock();
   file = filesys_open(file_name);
   if (file == NULL)
   {
@@ -373,6 +375,7 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
 done:
   /* We arrive here whether the load is successful or not. */
   file_close(file);
+  release_file_lock();
   return success;
 }
 
