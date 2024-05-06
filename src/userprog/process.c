@@ -148,6 +148,8 @@ int process_wait(tid_t child_tid)
 }
 
 /** Free the current process's resources. */
+// NEED TO FREE THE FILE DESCRIP LIST
+// BEFORE THAT, NEED TO CLOSE ALL THE FILE OBJECTS
 void process_exit(void)
 {
   struct thread *cur = thread_current();
@@ -281,6 +283,8 @@ static bool load_segment(struct file *file, off_t ofs, uint8_t *upage,
    Returns true if successful, false otherwise. */
 bool load(const char *cmdline, void (**eip)(void), void **esp)
 {
+  // verify_mem(file_name);
+  // verify_mem(*esp);
   struct thread *t = thread_current();
   struct Elf32_Ehdr ehdr;
   struct file *file = NULL;
@@ -393,6 +397,7 @@ done:
   /* We arrive here whether the load is successful or not. */
   release_file_lock();
   file_close(file);
+  release_file_lock();
   return success;
 }
 
