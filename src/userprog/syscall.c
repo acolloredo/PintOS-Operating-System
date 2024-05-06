@@ -45,7 +45,6 @@ void *memcpy_push(void *esp_, const void *src_, size_t size)
 
 void *push_str(void **esp, char *string)
 {
-  // verify_mem(*esp);
   size_t len = strlen(string) + 1;
   void *mem_start = memcpy_push(*esp, string, len);
   *esp -= len;
@@ -55,7 +54,6 @@ void *push_str(void **esp, char *string)
 // RETURNS THE ADDRESS AT WHERE THE MEMORY WAS SAVED ON STACK
 void *push_gen(void **esp, void *src, size_t size)
 {
-  // verify_mem(*esp);
   void *mem_start = memcpy_push(*esp, src, size);
   *esp -= size;
   return mem_start;
@@ -154,11 +152,6 @@ syscall_handler(struct intr_frame *f UNUSED)
   unsigned inital_size;
 
   const char *file;
-  struct file_descrip *file_descrip_obj;
-  struct thread *thread;
-  unsigned position = 0;
-  struct file *file_p;
-  off_t bytes_written = 0;
 
   // Args and Returns for WAIT
   pid_t pid;
@@ -262,7 +255,6 @@ syscall_handler(struct intr_frame *f UNUSED)
       f->eax = remove_output;
       // remove(file);
       break;
-    // WHAT IF YOU OPEN A FILE THAT IS ALREADY OPENED?
     case SYS_OPEN:
       
       thread = thread_current();
@@ -291,59 +283,6 @@ syscall_handler(struct intr_frame *f UNUSED)
       
       break;
     case SYS_FILESIZE:
-      pop_gen(&f->esp, &fd, sizeof fd);
-      // is_mem_safe(&fd);
-      thread = thread_current();
-      
-      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
-      
-      if (file_descrip_obj == NULL){
-        // call_exit();
-        f->eax = -1;
-        break;
-      }
-      acquire_file_lock();
-      off_t output = file_length(file_descrip_obj->file_obj);
-      release_file_lock();
-      f->eax = output;
-      break;
-    case SYS_READ:
-      thread = thread_current();
-
-      pop_gen(&f->esp, &fd, sizeof fd);
-      // pop_gen(&f->esp, &buffer_p, size);
-      pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
-      pop_gen(&f->esp, &size, sizeof size);
-      // verify_mem(&fd);
-      // verify_mem(&size);
-      verify_buffer(buffer_p, size); 
-
-      // thread = thread_current();
-      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
-
-      if (file_descrip_obj == NULL){
-        call_exit();
-      }
-      acquire_file_lock();
-      off_t bytes_read = file_read(file_descrip_obj->file_obj, buffer_p, size);
-      release_file_lock();
-      f->eax = bytes_read;
-      break;
-    case SYS_WRITE:
-      // pop_gen(&f->esp, &file_p, sizeof file_p); // TODO CONCERN
-      // pop_gen(&f->esp, &buffer_p, sizeof buffer_p); // TODO CONCERN
-      // pop_gen(&f->esp, &size, sizeof size);
-
-      // if (file_p == 1){
-      //   putbuf(buffer_p, size);
-      // } else {
-      //   file_write(file_p, buffer_p, size);
-      // }
-      // break;
-
-      // printf("I AM WRITING\n");
-      // WRITE NEEDS TO VALIDATE THE WHOLE BUFFER
-      thread = thread_current();
       
       thread = thread_current();
 
@@ -483,7 +422,6 @@ void verify_mem(const void *vaddr){
 
 void verify_buffer(const void *vaddr, size_t size){
   while (size-- > 0){
-    // printf("verify\n");
     verify_mem(vaddr++);
   }
 }
