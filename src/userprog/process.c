@@ -241,7 +241,7 @@ static bool load_segment(struct file *file, off_t ofs, uint8_t *upage,
    Stores the executable's entry point into *EIP
    and its initial stack pointer into *ESP.
    Returns true if successful, false otherwise. */
-bool load(const char *file_name, void (**eip)(void), void **esp)
+bool load(const char *cmdline, void (**eip)(void), void **esp)
 {
   struct thread *t = thread_current();
   struct Elf32_Ehdr ehdr;
@@ -251,7 +251,7 @@ bool load(const char *file_name, void (**eip)(void), void **esp)
   int i;
 
   /* Check that the command line argument is smaller than 2KB. */
-  if (strlen(file_name) > MAX_COMMAND_SIZE)
+  if (strlen(cmdline) > MAX_COMMAND_SIZE)
     goto done;
 
   /* Allocate and activate page directory. */
@@ -264,9 +264,11 @@ bool load(const char *file_name, void (**eip)(void), void **esp)
   if (!setup_stack(esp))
     goto done;
 
-  file_name = add_args_to_stack(esp, file_name);
+  char *file_name = add_args_to_stack(esp, cmdline);
   if (!file_name)
     goto done;
+
+  strlcpy(t->name, file_name, 16);
 
   /* Open executable file. */
   file = filesys_open(file_name);

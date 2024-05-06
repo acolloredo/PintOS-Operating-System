@@ -14,6 +14,8 @@
 #include "threads/vaddr.h"
 #include "devices/timer.h"
 #include <inttypes.h>
+#include "userprog/file_lock.h"
+#include "threads/malloc.h"
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -99,6 +101,8 @@ thread_init (void)
   list_init (&ready_list);
   list_init (&all_list);
   list_init(&sleep_list);
+
+  init_file_lock();
 
   /* Set up a thread structure for the running thread. */
   initial_thread = running_thread ();
@@ -520,7 +524,9 @@ init_thread (struct thread *t, const char *name, int priority)
   t->magic = THREAD_MAGIC;
   sema_init(&t->thread_sem, 0);
 
+  list_init(&t->file_descrip_list);
   t->sys_call_status = 0;
+  t->next_fd = 2;
   t->parent_tid = -1;
   // t->can_wake = false;
 

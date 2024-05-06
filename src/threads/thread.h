@@ -97,8 +97,10 @@ struct thread
 
     // userprog stuff
     int sys_call_status;
+    struct list file_descrip_list;
+    int next_fd;
 
-    // list of children
+    // // list of children
     struct list child_list;
 
     // Synch primitive for waiting
@@ -120,6 +122,12 @@ struct sleep_node {
   struct thread *thread_elem;
   struct list_elem sleep_elem;
   int64_t thread_wakeup_tick;
+};
+
+struct file_descrip {
+  struct file *file_obj;
+  int fd; 
+  struct list_elem list_elem;
 };
 
 struct child_pid {

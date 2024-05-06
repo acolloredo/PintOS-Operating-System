@@ -18,4 +18,6 @@ void *memcpy_pop(void *esp_, void *dst_, size_t size);
 void *pop_str(void **esp, void *dst);
 void *pop_gen(void **esp, void *dst, size_t size);
 
+void verify_mem(const void *vaddr);
+
 #endif /**< userprog/syscall.h */
