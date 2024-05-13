@@ -427,6 +427,7 @@ void verify_buffer(const void *vaddr, size_t size){
 }
 
 bool is_mem_safe(const void *vaddr){
+  printf("checking if %p is safe memory\n", vaddr);
   // is null?
   if (vaddr == NULL){
     return false;

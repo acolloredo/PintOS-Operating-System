@@ -97,6 +97,13 @@ palloc_get_multiple (enum palloc_flags flags, size_t page_cnt)
         PANIC ("palloc_get: out of pages");
     }
 
+  // if (flags & PAL_USER) {
+  //     printf("allocated %lu user pages: %p\n", page_cnt, pages);
+  // }
+  // else {
+  //     printf("allocated %lu pages: %p\n", page_cnt, pages);
+  // }
+
   return pages;
 }
 

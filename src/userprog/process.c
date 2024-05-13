@@ -569,7 +569,6 @@ char *add_args_to_stack(void **esp, const char *file_name)
       seen_file_name = true;
     }
     push_str(esp, token);
-    // printf("\nPUSHING ARGV[%d] (%s) WITH ADDR %p\n", argc, token, *esp);
     addrs[argc] = *esp;
     argc++;
     if (argc >= MAX_ARG_NUM)
