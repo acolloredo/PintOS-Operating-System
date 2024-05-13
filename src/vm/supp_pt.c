@@ -16,7 +16,7 @@ bool page_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, v
   return a->vaddr < b->vaddr;
 }
 
-void init_supp_pt(struct supp_pt *supp_pt) {
+void supp_pt_init(struct supp_pt *supp_pt) {
     hash_init(&supp_pt->hash_table, page_hash, page_less, NULL);
 }
 

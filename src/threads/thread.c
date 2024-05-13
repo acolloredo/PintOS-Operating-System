@@ -554,13 +554,11 @@ init_thread (struct thread *t, const char *name, int priority)
   t->next_fd = 2;
   t->parent_tid = -1;
   t->waiting_child_tid = -1;
-  // t->can_wake = false;
 
   list_init(&t->child_list);
-  // lock_init(&t->wait_lock);
-  // cond_init(&t->wait_cond);
   sema_init(&t->wait_sema, 0);
   sema_init(&t->child_init_semaphore, 0);
+  supp_pt_init(&t->supp_pt);
 
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);

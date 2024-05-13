@@ -5,6 +5,7 @@
 #include <list.h>
 #include <stdint.h>
 #include "threads/synch.h"
+#include "vm/supp_pt.h"
 
 /** States in a thread's life cycle. */
 enum thread_status
@@ -111,6 +112,9 @@ struct thread
     
     // tid of parent thread
     tid_t parent_tid;
+
+    // Supplemental page table
+    struct supp_pt supp_pt;
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */

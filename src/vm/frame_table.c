@@ -17,7 +17,7 @@ bool frame_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, 
   return a->paddr < b->paddr;
 }
 
-void init_frame_table(struct frame_table *frame_table) {
+void frame_table_init(struct frame_table *frame_table) {
     hash_init(&frame_table->hash_table, frame_hash, frame_less, NULL);
 }
 
