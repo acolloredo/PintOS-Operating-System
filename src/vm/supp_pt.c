@@ -1,9 +1,7 @@
 #include <stdio.h>
 #include <debug.h>
 #include <hash.h>
-#include "threads/palloc.h"
 #include "threads/malloc.h"
-#include "vm/page.h"
 #include "vm/supp_pt.h"
 
 unsigned page_hash(const struct hash_elem *elem, void *aux UNUSED) {
@@ -31,7 +29,7 @@ void supp_pt_insert(struct supp_pt *supp_pt, void *vaddr) {
     // use pagedir to go from vaddr to paddr
 }
 
-void supp_pt_access_mem(struct supp_pt *supp_pt, void *vaddr) {
+void supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr) {
     struct page p;
     p.vaddr = vaddr;
 
