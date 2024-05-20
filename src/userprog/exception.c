@@ -5,6 +5,7 @@
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 #include "userprog/syscall.h"
+#include "threads/vaddr.h"
 
 /** Number of page faults processed. */
 static long long page_fault_cnt;
@@ -109,6 +110,11 @@ kill (struct intr_frame *f)
     }
 }
 
+bool check_page_table(void *fault_addr){
+  struct thread *curr_thread = thread_current();
+  return supp_pt_check_mem(&curr_thread->supp_pt, fault_addr);
+}
+
 /** Page fault handler.  This is a skeleton that must be filled in
    to implement virtual memory.  Some solutions to project 2 may
    also require modifying this code.
@@ -123,7 +129,7 @@ kill (struct intr_frame *f)
 static void
 page_fault (struct intr_frame *f) 
 {
-  call_exit();
+  // call_exit();
 
   bool not_present;  /**< True: not-present page, false: writing r/o page. */
   bool write;        /**< True: access was write, false: access was read. */
@@ -142,6 +148,23 @@ page_fault (struct intr_frame *f)
   /* Turn interrupts back on (they were only off so that we could
      be assured of reading CR2 before it changed). */
   intr_enable ();
+
+  if (is_kernel_vaddr(fault_addr)){
+    printf("KERNEL VADDR\n");
+    call_exit();
+  }
+  if (fault_addr == NULL){
+    printf("NULL FAULT ADDR\n");
+    debug_backtrace_all();
+    call_exit();
+  }
+
+  bool addr_in_page = check_page_table(fault_addr);
+  if (addr_in_page){
+    return;
+  } else {
+    call_exit();
+  }
 
   /* Count page faults. */
   page_fault_cnt++;

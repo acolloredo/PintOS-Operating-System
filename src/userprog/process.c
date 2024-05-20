@@ -21,6 +21,7 @@
 #include "threads/vaddr.h"
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
+#include "vm/supp_pt.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -308,6 +309,8 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
 
   strlcpy(t->name, file_name, 16);
 
+  supp_pt_init(&t->supp_pt);
+
   /* Open executable file. */
   acquire_file_lock();
   file = filesys_open(file_name);
@@ -392,7 +395,7 @@ bool load(const char *cmdline, void (**eip)(void), void **esp)
 done:
   /* We arrive here whether the load is successful or not. */
   release_file_lock();
-  file_close(file);
+  // file_close(file); TODO HAS TO BE CLSOED EVENTUALLY
   return success;
 }
 
@@ -468,6 +471,8 @@ load_segment(struct file *file, off_t ofs, uint8_t *upage,
   ASSERT(ofs % PGSIZE == 0);
 
   file_seek(file, ofs);
+  struct thread *curr_thread = thread_current();
+  size_t total_bytes_read = 0;
   while (read_bytes > 0 || zero_bytes > 0)
   {
     /* Calculate how to fill this page.
@@ -477,24 +482,34 @@ load_segment(struct file *file, off_t ofs, uint8_t *upage,
     size_t page_zero_bytes = PGSIZE - page_read_bytes;
 
     /* Get a page of memory. */
-    uint8_t *kpage = palloc_get_page(PAL_USER);
-    if (kpage == NULL)
-      return false;
+    // uint8_t *kpage = palloc_get_page(PAL_USER);
+    // if (kpage == NULL)
+    //   return false;
 
-    /* Load this page. */
-    if (file_read(file, kpage, page_read_bytes) != (int)page_read_bytes)
-    {
-      palloc_free_page(kpage);
-      return false;
-    }
-    memset(kpage + page_read_bytes, 0, page_zero_bytes);
+    // printf("file ofs %d\n", file_tell(file));
+    // /* Load this page. */
+    // if (file_read(file, kpage, page_read_bytes) != (int)page_read_bytes)
+    // {
+    //   palloc_free_page(kpage);
+    //   return false;
+    // }
+    
+    // memset(kpage + page_read_bytes, 0, page_zero_bytes);
 
-    /* Add the page to the process's address space. */
-    if (!install_page(upage, kpage, writable))
-    {
-      palloc_free_page(kpage);
-      return false;
-    }
+    // /* Add the page to the process's address space. */
+    // printf("install page: page num %d page paddr %d page writeable %d\n", upage, kpage, writable);
+    // if (!install_page(upage, kpage, writable))
+    // {
+    //   palloc_free_page(kpage);
+    //   return false;
+    // }
+
+    // printf("upage %s\n", upage);
+
+    supp_pt_insert_file(&curr_thread->supp_pt, upage, file, page_read_bytes, page_zero_bytes, writable, ofs+total_bytes_read);
+    total_bytes_read += page_read_bytes;
+    // printf("INSERTED UPAGE %d\n", upage);
+    // print_supp_pt(&curr_thread->supp_pt);
 
     /* Advance. */
     read_bytes -= page_read_bytes;

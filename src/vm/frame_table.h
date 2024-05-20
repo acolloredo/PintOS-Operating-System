@@ -1,0 +1,29 @@
+#ifndef VM_FRAME_TABLE_H
+#define VM_FRAME_TABLE_H
+
+#include <stdio.h>
+#include <debug.h>
+#include <hash.h>
+#include "threads/synch.h"
+
+struct frame {
+  void *paddr; 
+  uintptr_t page_num; // should be sent by the supp_pt, pg_round_down
+
+  bool allocated;
+
+  struct hash_elem hash_elem;
+};
+
+struct frame_table {
+  struct hash hash_table;
+  struct lock hash_table_lock;
+  bool frames_filled;
+};
+
+struct frame_table *frame_table;
+
+void frame_table_init(void);
+void *frame_table_insert(void *page_num, bool writeable);
+
+#endif /**< vm/frame_table.h */
