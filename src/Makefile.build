@@ -64,6 +64,8 @@ userprog_SRC += userprog/file_lock.c
 
 # No virtual memory code yet.
 #vm_SRC = vm/file.c			# Some file.
+vm_SRC += vm/frame_table.c
+vm_SRC += vm/supp_pt.c
 
 # Filesystem code.
 filesys_SRC  = filesys/filesys.c	# Filesystem core.
