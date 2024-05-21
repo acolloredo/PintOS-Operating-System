@@ -119,7 +119,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
         break;
     }
   } else {
-    printf("INVALID PAGE %d\n", page_num);
+    // printf("INVALID PAGE %d\n", page_num);
     return false;
   }
 }

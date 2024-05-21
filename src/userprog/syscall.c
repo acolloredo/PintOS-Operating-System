@@ -15,6 +15,7 @@
 #include "filesys/filesys.h"
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
+#include "vm/supp_pt.h"
 
 static void syscall_handler(struct intr_frame *);
 bool is_mem_safe(const void *vaddr);
@@ -133,7 +134,8 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   int sys_call_num = 0;
   pop_gen(&f->esp, &sys_call_num, sizeof sys_call_num);
-  is_mem_safe(&sys_call_num);
+  // printf("SYS CALL NUM MEM SAFE\n");
+  // is_mem_safe(&sys_call_num);
   // printf("syscall num is: %d\n", sys_call_num);
 
   // Current thread for use in syscalls
@@ -426,13 +428,20 @@ void verify_buffer(const void *vaddr, size_t size){
   }
 }
 
+bool load_from_supp_pt(void *vaddr){
+  struct thread *curr_thread = thread_current();
+  return supp_pt_check_mem(&curr_thread->supp_pt, vaddr);
+}
+
 bool is_mem_safe(const void *vaddr){
   // is null?
   if (vaddr == NULL){
+    // printf("is mem safe: null vaddr\n");
     return false;
   }
   // is in kernel?
   if (is_kernel_vaddr(vaddr)){
+    // printf("is mem safe: kernel vaddr\n");
     return false;
   }
   // is in user mem
@@ -440,7 +449,10 @@ bool is_mem_safe(const void *vaddr){
   struct thread *t = thread_current();
   uint32_t *pagedir = t->pagedir;
   // MIGHT NEED TO SHIFT VADDR
-  if (pagedir_get_page(pagedir, vaddr) == NULL){
+  if (pagedir_get_page(pagedir, vaddr) == NULL && !load_from_supp_pt(vaddr)){
+    // printf("vaddr %d page num %d\n", vaddr, pg_round_down(vaddr));
+    // print_supp_pt(&thread_current()->supp_pt);
+    // printf("PAGEDIR GET PAGE FALSE\n");
     return false;
   }
   return true;

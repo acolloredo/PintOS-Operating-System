@@ -149,13 +149,15 @@ page_fault (struct intr_frame *f)
      be assured of reading CR2 before it changed). */
   intr_enable ();
 
+  // printf("fault addr: addr %d page num %d\n", fault_addr, pg_round_down(fault_addr));
+
   if (is_kernel_vaddr(fault_addr)){
-    printf("KERNEL VADDR\n");
+    // printf("KERNEL VADDR\n");
     call_exit();
   }
   if (fault_addr == NULL){
-    printf("NULL FAULT ADDR\n");
-    debug_backtrace_all();
+    // printf("NULL FAULT ADDR\n");
+    // debug_backtrace_all();
     call_exit();
   }
 

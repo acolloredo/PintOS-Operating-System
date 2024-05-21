@@ -486,7 +486,7 @@ load_segment(struct file *file, off_t ofs, uint8_t *upage,
     // if (kpage == NULL)
     //   return false;
 
-    // printf("file ofs %d\n", file_tell(file));
+    // // printf("file ofs %d\n", file_tell(file));
     // /* Load this page. */
     // if (file_read(file, kpage, page_read_bytes) != (int)page_read_bytes)
     // {
@@ -497,7 +497,7 @@ load_segment(struct file *file, off_t ofs, uint8_t *upage,
     // memset(kpage + page_read_bytes, 0, page_zero_bytes);
 
     // /* Add the page to the process's address space. */
-    // printf("install page: page num %d page paddr %d page writeable %d\n", upage, kpage, writable);
+    // // printf("install page: page num %d page paddr %d page writeable %d\n", upage, kpage, writable);
     // if (!install_page(upage, kpage, writable))
     // {
     //   palloc_free_page(kpage);
