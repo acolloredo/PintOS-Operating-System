@@ -554,7 +554,8 @@ init_thread (struct thread *t, const char *name, int priority)
   t->next_fd = 2;
   t->parent_tid = -1;
   t->waiting_child_tid = -1;
-  // t->can_wake = false;
+  
+  // t->bottom_of_stack = PHYS_BASE - 4096;
 
   list_init(&t->child_list);
   // lock_init(&t->wait_lock);

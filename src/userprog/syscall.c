@@ -106,7 +106,7 @@ void syscall_init(void)
 }
 
 static void
-syscall_handler(struct intr_frame *f UNUSED)
+syscall_handler(struct intr_frame *f)
 {
   /*
   Have to pop from the stack and check which syscall version it is
