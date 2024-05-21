@@ -19,11 +19,12 @@
 
 static void syscall_handler(struct intr_frame *);
 bool is_mem_safe(const void *vaddr);
-bool is_mem_safe(const void *vaddr);
 void verify_buffer(const void *vaddr, size_t size);
 void verify_mem(const void *vaddr);
 void call_exit(void);
 struct file_descrip *find_file(struct list *list, int fd);
+
+bool load_from_supp_pt(void *vaddr);
 
 void *memcpy_push(void *esp_, const void *src_, size_t size)
 {

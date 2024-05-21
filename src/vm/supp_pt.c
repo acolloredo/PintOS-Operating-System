@@ -34,6 +34,14 @@ install_page(void *upage, void *kpage, bool writable)
   return (pagedir_get_page(t->pagedir, upage) == NULL && pagedir_set_page(t->pagedir, upage, kpage, writable));
 }
 
+void supp_pt_acquire_lock(struct supp_pt *supp_pt){
+  lock_acquire(&supp_pt->supp_lock);
+}
+
+void supp_pt_release_lock(struct supp_pt *supp_pt){
+  lock_release(&supp_pt->supp_lock);
+}
+
 unsigned page_hash(const struct hash_elem *elem, void *aux UNUSED);
 bool page_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, void *aux UNUSED);
 
@@ -52,6 +60,8 @@ bool page_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, v
 void supp_pt_init(struct supp_pt *supp_pt){
   hash_init(&supp_pt->hash_table, page_hash, page_less, NULL);
   lock_init(&supp_pt->supp_lock);
+  struct thread *curr_thread = thread_current();
+  strlcpy(supp_pt->thread_name, curr_thread->name, 16);
 }
 
 void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file, size_t page_read_bytes, size_t page_zero_bytes, bool writeable, off_t ofs){
@@ -65,7 +75,9 @@ void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file
   page->paddr = NULL;
   page->ofs = ofs;
 
+  supp_pt_acquire_lock(supp_pt);
   hash_insert(&supp_pt->hash_table, &page->hash_elem);
+  supp_pt_release_lock(supp_pt);
 }
 
 void supp_pt_insert_frame(struct page *page){
@@ -75,6 +87,8 @@ void supp_pt_insert_frame(struct page *page){
 }
 
 bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
+  supp_pt_acquire_lock(supp_pt);
+
   struct page hash_find_page;
   void *page_num = pg_round_down(vaddr);
   hash_find_page.page_num = page_num;
@@ -88,6 +102,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
         // printf("PAGE FAULT ON PAGE WITH FILE STATUS\n");
         supp_pt_insert_frame(page);
         if (page->paddr == NULL){
+          supp_pt_release_lock(supp_pt);
           return false;
         }
         // printf("FILE OFFSET %d\n", file_tell(page->file));
@@ -98,38 +113,51 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
         // printf("bytes read %d, page_read_bytes %d\n", bytes_read, (int)page->page_read_bytes);
         if (bytes_read != (int) page->page_read_bytes){
           palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+          supp_pt_release_lock(supp_pt);
           return false;
         }
         memset(page->paddr + page->page_read_bytes, 0, page->page_zero_bytes);
         
         if (!install_page(page->page_num, page->paddr, page->writeable)){
           palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+          supp_pt_release_lock(supp_pt);
           return false;
         }
         // printf("upage %s\n", page->page_num);
+        supp_pt_release_lock(supp_pt);
         return true;
         break;
       case PAGE_FRAME:
-        printf("PAGE FAULT ON PAGE WITH FRAME STATUS\n");
+        // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false
+        // ie: when prog writes to a block of code (marked as read only)
+        supp_pt_release_lock(supp_pt);
         return false;
         break;
       default:
         printf("NO HANDLER FOR OTHER STATUS\n");
+        supp_pt_release_lock(supp_pt);
         return false;
         break;
     }
   } else {
     // printf("INVALID PAGE %d\n", page_num);
+    supp_pt_release_lock(supp_pt);
     return false;
   }
 }
 
 void print_supp_pt(struct supp_pt *supp_pt){
+  supp_pt_acquire_lock(supp_pt);
+
   struct hash_iterator i;
 
   hash_first(&i, &supp_pt->hash_table);
+  printf("SUPP TABLE START %s\n", supp_pt->thread_name);
   while (hash_next(&i)){
     struct page *page = hash_entry(hash_cur(&i), struct page, hash_elem);
     printf("page status: %d page num: %d paddr: %d writeable: %d\n", page->status, page->page_num, page->paddr, page->writeable);
   }
+  printf("SUPP TABLE END\n");
+
+  supp_pt_release_lock(supp_pt);
 }
