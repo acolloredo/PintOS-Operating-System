@@ -75,7 +75,7 @@ void *frame_table_insert(void *page_num, bool writeable){
   frame_table_lock_acquire();
 
   if (frame_table->frames_filled == false){
-    fill_frames(1000);
+    fill_frames(300);
   }
   frame_table->frames_filled = true;
 

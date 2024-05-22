@@ -80,7 +80,9 @@ void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file
   supp_pt_release_lock(supp_pt);
 }
 
-void supp_pt_insert_frame(struct page *page){
+// only be called if your page is NOT in frame
+// this will assing a page into a frame
+void supp_pt_assign_frame(struct page *page){
   void *paddr = frame_table_insert(page->page_num, page->writeable);
   page->paddr = paddr;
   page->status = PAGE_FRAME;
@@ -100,7 +102,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
     switch (page->status){
       case PAGE_FILE:
         // printf("PAGE FAULT ON PAGE WITH FILE STATUS\n");
-        supp_pt_insert_frame(page);
+        supp_pt_assign_frame(page);
         if (page->paddr == NULL){
           supp_pt_release_lock(supp_pt);
           return false;
@@ -125,6 +127,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
         }
         // printf("upage %s\n", page->page_num);
         supp_pt_release_lock(supp_pt);
+        // print_supp_pt(supp_pt);
         return true;
         break;
       case PAGE_FRAME:
