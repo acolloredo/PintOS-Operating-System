@@ -32,11 +32,11 @@ struct page {
 struct supp_pt {
   struct hash hash_table;
   struct lock supp_lock;
+  char thread_name[16]; // thread's name that owns the supp pt
 };
 
 void supp_pt_init(struct supp_pt *supp_pt);
 void print_supp_pt(struct supp_pt *supp_pt);
-bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr);
 bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr);
 void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file, size_t page_read_bytes, size_t page_zero_bytes, bool writeable, off_t ofs);
 

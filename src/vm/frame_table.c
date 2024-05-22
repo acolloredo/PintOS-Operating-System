@@ -11,6 +11,11 @@
 #include "threads/thread.h"
 #include "threads/vaddr.h"
 
+void frame_table_lock_acquire(void);
+void frame_table_lock_release(void);
+void fill_frames(int num_frames);
+struct frame *find_frame(void);
+
 unsigned frame_hash(const struct hash_elem *elem, void *aux UNUSED);
 bool frame_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, void *aux UNUSED);
 
@@ -43,6 +48,7 @@ void fill_frames(int num_frames){
     frame->allocated = false;
     frame->paddr = phys_addr;
     frame->page_num = -1;
+    frame->writeable = NULL;
     hash_insert(&frame_table->hash_table, &frame->hash_elem);
     counter++;
   }
@@ -69,7 +75,7 @@ void *frame_table_insert(void *page_num, bool writeable){
   frame_table_lock_acquire();
 
   if (frame_table->frames_filled == false){
-    fill_frames(1000);
+    fill_frames(300);
   }
   frame_table->frames_filled = true;
 
@@ -81,6 +87,7 @@ void *frame_table_insert(void *page_num, bool writeable){
 
   found_frame->allocated = true;
   found_frame->page_num = page_num;
+  found_frame->writeable = writeable;
   void *output_paddr = found_frame->paddr;
 
   frame_table_lock_release();
@@ -94,3 +101,21 @@ void frame_table_init(void) {
     frame_table->frames_filled = false;
     // fill_frames();
 } 
+
+void print_frame_table(bool print_unallocated){
+  frame_table_lock_acquire();
+
+  struct hash_iterator i;
+
+  hash_first(&i, &frame_table->hash_table);
+  printf("FRAME TABLE START\n");
+  while (hash_next(&i)){
+    struct frame *frame = hash_entry(hash_cur(&i), struct frame, hash_elem);
+    if ((frame->allocated == false && print_unallocated == true) || frame->allocated){
+      printf("frame paddr: %d page num: %d allocated: %d writeable: %d\n", frame->paddr, frame->page_num, frame->allocated, frame->writeable);
+    }
+  }
+  printf("FRAME TABLE END\n");
+
+  frame_table_lock_release();
+}

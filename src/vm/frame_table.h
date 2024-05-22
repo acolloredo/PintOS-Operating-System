@@ -9,8 +9,8 @@
 struct frame {
   void *paddr; 
   uintptr_t page_num; // should be sent by the supp_pt, pg_round_down
-
   bool allocated;
+  bool writeable;
 
   struct hash_elem hash_elem;
 };
@@ -25,5 +25,6 @@ struct frame_table *frame_table;
 
 void frame_table_init(void);
 void *frame_table_insert(void *page_num, bool writeable);
+void print_frame_table(bool print_unallocated);
 
 #endif /**< vm/frame_table.h */
