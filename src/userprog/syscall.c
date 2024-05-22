@@ -107,7 +107,7 @@ void syscall_init(void)
 }
 
 static void
-syscall_handler(struct intr_frame *f UNUSED)
+syscall_handler(struct intr_frame *f)
 {
   /*
   Have to pop from the stack and check which syscall version it is
@@ -132,6 +132,9 @@ syscall_handler(struct intr_frame *f UNUSED)
   if (is_mem_safe(f->esp) == false){
     call_exit();
   }
+
+  struct thread *cur_thread = thread_current();
+  cur_thread->bottom_of_stack = f->esp;
 
   int sys_call_num = 0;
   pop_gen(&f->esp, &sys_call_num, sizeof sys_call_num);
@@ -430,8 +433,8 @@ void verify_buffer(const void *vaddr, size_t size){
 }
 
 bool load_from_supp_pt(void *vaddr){
-  struct thread *curr_thread = thread_current();
-  return supp_pt_check_mem(&curr_thread->supp_pt, vaddr);
+  struct thread *t = thread_current();
+  return supp_pt_check_mem(&t->supp_pt, vaddr, t->bottom_of_stack);
 }
 
 bool is_mem_safe(const void *vaddr){

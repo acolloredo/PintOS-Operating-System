@@ -27,6 +27,8 @@ typedef int tid_t;
 #define PRI_DEFAULT 31                  /**< Default priority. */
 #define PRI_MAX 63                      /**< Highest priority. */
 
+// #define PAGE_SIZE_HEX ((void *) 0x1000)
+
 /** A kernel thread or user process.
 
    Each thread structure is stored in its own 4 kB page.  The
@@ -114,6 +116,9 @@ struct thread
     tid_t parent_tid;
 
     struct supp_pt supp_pt;
+
+    // For keeping track of stack size and location
+    void *bottom_of_stack;
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */

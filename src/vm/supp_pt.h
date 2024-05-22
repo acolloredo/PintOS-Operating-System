@@ -10,7 +10,8 @@
 enum page_status {
   PAGE_FRAME,
   PAGE_SWAP,
-  PAGE_FILE
+  PAGE_FILE,
+  PAGE_ZERO
 };
 
 struct page {
@@ -37,7 +38,7 @@ struct supp_pt {
 
 void supp_pt_init(struct supp_pt *supp_pt);
 void print_supp_pt(struct supp_pt *supp_pt);
-bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr);
+bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp);
 void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file, size_t page_read_bytes, size_t page_zero_bytes, bool writeable, off_t ofs);
 
 #endif /**< vm/supp_pt.h */

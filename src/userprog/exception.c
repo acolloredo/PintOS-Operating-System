@@ -114,7 +114,7 @@ kill (struct intr_frame *f)
 
 bool check_page_table(void *fault_addr){
   struct thread *curr_thread = thread_current();
-  return supp_pt_check_mem(&curr_thread->supp_pt, fault_addr);
+  return supp_pt_check_mem(&curr_thread->supp_pt, fault_addr, curr_thread->bottom_of_stack);
 }
 
 /** Page fault handler.  This is a skeleton that must be filled in
@@ -153,6 +153,9 @@ page_fault (struct intr_frame *f)
 
   // printf("fault addr: addr %d page num %d\n", fault_addr, pg_round_down(fault_addr));
 
+   struct thread *curr = thread_current();
+   curr->bottom_of_stack = f->esp;
+
   if (is_kernel_vaddr(fault_addr)){
     // printf("KERNEL VADDR\n");
     call_exit();
@@ -167,6 +170,7 @@ page_fault (struct intr_frame *f)
   if (addr_in_page){
     return;
   } else {
+    // printf("ADDR NOT IN PAGE\n");
     call_exit();
   }
 
