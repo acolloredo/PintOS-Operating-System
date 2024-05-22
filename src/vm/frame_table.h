@@ -12,6 +12,8 @@ struct frame {
   bool allocated;
   bool writeable;
 
+  // struct thread *owner;
+
   struct hash_elem hash_elem;
 };
 

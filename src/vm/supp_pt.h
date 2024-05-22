@@ -10,7 +10,8 @@
 enum page_status {
   PAGE_FRAME,
   PAGE_SWAP,
-  PAGE_FILE
+  PAGE_FILE,
+  PAGE_ZERO
 };
 
 struct page {

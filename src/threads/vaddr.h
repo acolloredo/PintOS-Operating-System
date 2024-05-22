@@ -52,6 +52,9 @@ static inline void *pg_round_down (const void *va) {
    virtual address space belongs to the kernel. */
 #define	PHYS_BASE ((void *) LOADER_PHYS_BASE)
 
+#define MAX_STACK_PAGES 1024
+#define LOWEST_STACK_ADDR (PHYS_BASE - (PGSIZE * MAX_STACK_PAGES))
+
 /** Returns true if VADDR is a user virtual address. */
 static inline bool
 is_user_vaddr (const void *vaddr) 
@@ -64,6 +67,13 @@ static inline bool
 is_kernel_vaddr (const void *vaddr) 
 {
   return vaddr >= PHYS_BASE;
+}
+
+static inline bool
+is_stack_vaddr (const void *vaddr, void *esp) {
+  /** Ensure the stack is below PHYS_BASE, above LOWEST_STACK_ADDR,
+   * and above 32 bytes below the current stack pointer (PUSHA pushes 32 bytes) */
+  return vaddr < PHYS_BASE && vaddr > LOWEST_STACK_ADDR && (vaddr > esp - 32);
 }
 
 /** Returns kernel virtual address at which physical address PADDR

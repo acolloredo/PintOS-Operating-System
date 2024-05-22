@@ -89,63 +89,76 @@ void supp_pt_assign_frame(struct page *page){
 }
 
 bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
-  supp_pt_acquire_lock(supp_pt);
-
   struct page hash_find_page;
   void *page_num = pg_round_down(vaddr);
   hash_find_page.page_num = page_num;
-  struct hash_elem *found_elem;
-  if ((found_elem = hash_find(&supp_pt->hash_table, &hash_find_page.hash_elem)) != NULL){
-    // printf("FOUND THE ELEM\n");
-    struct page *page = hash_entry(found_elem, struct page, hash_elem);
+  struct hash_elem *found_elem = hash_find(&supp_pt->hash_table, &hash_find_page.hash_elem);
 
-    switch (page->status){
-      case PAGE_FILE:
-        // printf("PAGE FAULT ON PAGE WITH FILE STATUS\n");
-        supp_pt_assign_frame(page);
-        if (page->paddr == NULL){
-          supp_pt_release_lock(supp_pt);
-          return false;
-        }
-        // printf("FILE OFFSET %d\n", file_tell(page->file));
-        acquire_file_lock();
-        file_seek(page->file, page->ofs);
-        off_t bytes_read = file_read(page->file, page->paddr, page->page_read_bytes);
-        release_file_lock();
-        // printf("bytes read %d, page_read_bytes %d\n", bytes_read, (int)page->page_read_bytes);
-        if (bytes_read != (int) page->page_read_bytes){
-          palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
-          supp_pt_release_lock(supp_pt);
-          return false;
-        }
-        memset(page->paddr + page->page_read_bytes, 0, page->page_zero_bytes);
-        
-        if (!install_page(page->page_num, page->paddr, page->writeable)){
-          palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
-          supp_pt_release_lock(supp_pt);
-          return false;
-        }
-        // printf("upage %s\n", page->page_num);
-        supp_pt_release_lock(supp_pt);
-        // print_supp_pt(supp_pt);
-        return true;
-        break;
-      case PAGE_FRAME:
-        // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false
-        // ie: when prog writes to a block of code (marked as read only)
-        supp_pt_release_lock(supp_pt);
-        return false;
-        break;
-      default:
-        printf("NO HANDLER FOR OTHER STATUS\n");
-        supp_pt_release_lock(supp_pt);
-        return false;
-        break;
-    }
-  } else {
+  if (found_elem == NULL && is_stack_vaddr(page_num, thread_current()->bottom_of_stack)) {
+    // ADDR IN STACK
+    struct page *stack_page = malloc(sizeof *stack_page);
+    stack_page->status = PAGE_ZERO;
+    stack_page->page_num = page_num;
+    stack_page->writeable = true;
+
+    found_elem = &stack_page->hash_elem;
+    hash_insert(&supp_pt->hash_table, &stack_page->hash_elem);
+  }
+
+  else if (found_elem == NULL) {
     // printf("INVALID PAGE %d\n", page_num);
     supp_pt_release_lock(supp_pt);
     return false;
+  }
+
+  // printf("FOUND THE ELEM\n");
+  struct page *page = hash_entry(found_elem, struct page, hash_elem);
+
+  switch (page->status){
+    case PAGE_FILE:
+      // printf("PAGE FAULT ON PAGE WITH FILE STATUS\n");
+      supp_pt_assign_frame(page);
+      if (page->paddr == NULL){
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+      // printf("FILE OFFSET %d\n", file_tell(page->file));
+      acquire_file_lock();
+      file_seek(page->file, page->ofs);
+      off_t bytes_read = file_read(page->file, page->paddr, page->page_read_bytes);
+      release_file_lock();
+      // printf("bytes read %d, page_read_bytes %d\n", bytes_read, (int)page->page_read_bytes);
+      if (bytes_read != (int) page->page_read_bytes){
+        palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+      memset(page->paddr + page->page_read_bytes, 0, page->page_zero_bytes);
+      
+      if (!install_page(page->page_num, page->paddr, page->writeable)){
+        palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+      // printf("upage %s\n", page->page_num);
+      supp_pt_release_lock(supp_pt);
+      // print_supp_pt(supp_pt);
+      return true;
+      break;
+    case PAGE_ZERO:
+      supp_pt_assign_frame(page);
+      break;
+    case PAGE_FRAME:
+      // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false
+      // ie: when prog writes to a block of code (marked as read only)
+      supp_pt_release_lock(supp_pt);
+      return false;
+      break;
+    default:
+      printf("NO HANDLER FOR OTHER STATUS\n");
+      supp_pt_release_lock(supp_pt);
+      return false;
+      break;
   }
 }
 

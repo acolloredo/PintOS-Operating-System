@@ -133,6 +133,9 @@ syscall_handler(struct intr_frame *f)
     call_exit();
   }
 
+  struct thread *cur_thread = thread_current();
+  cur_thread->bottom_of_stack = f->esp;
+
   int sys_call_num = 0;
   pop_gen(&f->esp, &sys_call_num, sizeof sys_call_num);
   // printf("SYS CALL NUM MEM SAFE\n");
