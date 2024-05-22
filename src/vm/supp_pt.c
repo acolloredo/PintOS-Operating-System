@@ -88,13 +88,17 @@ void supp_pt_assign_frame(struct page *page){
   page->status = PAGE_FRAME;
 }
 
-bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
+bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
+  supp_pt_acquire_lock(supp_pt);
+
   struct page hash_find_page;
   void *page_num = pg_round_down(vaddr);
   hash_find_page.page_num = page_num;
   struct hash_elem *found_elem = hash_find(&supp_pt->hash_table, &hash_find_page.hash_elem);
 
-  if (found_elem == NULL && is_stack_vaddr(page_num, thread_current()->bottom_of_stack)) {
+  struct thread *t = thread_current();
+
+  if (found_elem == NULL && is_stack_vaddr(vaddr, esp)) {
     // ADDR IN STACK
     struct page *stack_page = malloc(sizeof *stack_page);
     stack_page->status = PAGE_ZERO;
@@ -103,6 +107,8 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
 
     found_elem = &stack_page->hash_elem;
     hash_insert(&supp_pt->hash_table, &stack_page->hash_elem);
+    // supp_pt_release_lock(supp_pt);
+    // return true;
   }
 
   else if (found_elem == NULL) {
@@ -147,6 +153,19 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr){
       break;
     case PAGE_ZERO:
       supp_pt_assign_frame(page);
+      if (page->paddr == NULL){
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+
+      if (!install_page(page->page_num, page->paddr, page->writeable)){
+        palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+
+      supp_pt_release_lock(supp_pt);
+      return true;
       break;
     case PAGE_FRAME:
       // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false

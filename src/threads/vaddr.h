@@ -73,7 +73,7 @@ static inline bool
 is_stack_vaddr (const void *vaddr, void *esp) {
   /** Ensure the stack is below PHYS_BASE, above LOWEST_STACK_ADDR,
    * and above 32 bytes below the current stack pointer (PUSHA pushes 32 bytes) */
-  return vaddr < PHYS_BASE && vaddr > LOWEST_STACK_ADDR && (vaddr > esp - 32);
+  return vaddr < PHYS_BASE && vaddr > LOWEST_STACK_ADDR && (vaddr >= esp - 32);
 }
 
 /** Returns kernel virtual address at which physical address PADDR

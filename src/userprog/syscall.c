@@ -433,8 +433,8 @@ void verify_buffer(const void *vaddr, size_t size){
 }
 
 bool load_from_supp_pt(void *vaddr){
-  struct thread *curr_thread = thread_current();
-  return supp_pt_check_mem(&curr_thread->supp_pt, vaddr);
+  struct thread *t = thread_current();
+  return supp_pt_check_mem(&t->supp_pt, vaddr, t->bottom_of_stack);
 }
 
 bool is_mem_safe(const void *vaddr){
