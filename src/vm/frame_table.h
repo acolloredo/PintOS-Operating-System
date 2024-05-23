@@ -28,5 +28,6 @@ struct frame_table *frame_table;
 void frame_table_init(void);
 void *frame_table_insert(void *page_num, bool writeable);
 void print_frame_table(bool print_unallocated);
+void *frame_table_insert_stack(void *page_num);
 
 #endif /**< vm/frame_table.h */
