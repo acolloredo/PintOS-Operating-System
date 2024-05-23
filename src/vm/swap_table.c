@@ -55,7 +55,7 @@ void swap_table_init(void){
 
 // SUPP PT SHOULD BE LOCKED HERE
 
-void swap_table_write_into()
+// void swap_table_write_into(){}
 
 // swap_table_read_from (swap id)
 // find the slot specified
