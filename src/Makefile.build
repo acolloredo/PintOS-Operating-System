@@ -66,6 +66,7 @@ userprog_SRC += userprog/file_lock.c
 #vm_SRC = vm/file.c			# Some file.
 vm_SRC += vm/frame_table.c
 vm_SRC += vm/supp_pt.c
+vm_SRC += vm/swap_table.c
 
 # Filesystem code.
 filesys_SRC  = filesys/filesys.c	# Filesystem core.

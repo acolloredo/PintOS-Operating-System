@@ -11,6 +11,7 @@ struct frame {
   uintptr_t page_num; // should be sent by the supp_pt, pg_round_down
   bool allocated;
   bool writeable;
+  struct thread *thread_owner;
 
   struct hash_elem hash_elem;
 };
