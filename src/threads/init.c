@@ -24,6 +24,7 @@
 #include "threads/thread.h"
 
 #include "vm/frame_table.h"
+#include "vm/swap_table.h"
 
 #ifdef USERPROG
 #include "userprog/process.h"
@@ -134,6 +135,8 @@ pintos_init (void)
   printf ("Boot complete.\n");
 
   frame_table_init();
+  swap_table_init();
+
   
   if (*argv != NULL) {
     /* Run actions specified on kernel command line. */

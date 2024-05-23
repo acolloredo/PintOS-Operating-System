@@ -49,6 +49,7 @@ void fill_frames(int num_frames){
     frame->paddr = phys_addr;
     frame->page_num = -1;
     frame->writeable = NULL;
+    frame->thread_owner = NULL;
     hash_insert(&frame_table->hash_table, &frame->hash_elem);
     counter++;
   }
@@ -83,6 +84,7 @@ void *frame_table_insert_stack(void *page_num){
   found_frame->allocated = true;
   found_frame->page_num = page_num;
   found_frame->writeable = true; // assuming this is writeable bc its for stack
+  found_frame->thread_owner = thread_current();
   void *output_paddr = found_frame->paddr;
 
   frame_table_lock_release();
@@ -107,6 +109,7 @@ void *frame_table_insert(void *page_num, bool writeable){
   found_frame->allocated = true;
   found_frame->page_num = page_num;
   found_frame->writeable = writeable;
+  found_frame->thread_owner = thread_current();
   void *output_paddr = found_frame->paddr;
 
   frame_table_lock_release();

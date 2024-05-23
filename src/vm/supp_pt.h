@@ -20,6 +20,7 @@ struct page {
   // void *vaddr; // IS THIS NEEDED? you only need to save the page right?
   void *page_num; // should be page_round_down
   void *paddr;
+  // should have sector for swap?
 
   struct hash_elem hash_elem;
 
