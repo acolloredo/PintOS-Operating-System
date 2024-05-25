@@ -90,7 +90,7 @@ void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file
 // this will assing a page into a frame
 void supp_pt_assign_frame(struct page *page, bool park){
   // printf("PAGE page num %d\n", page->page_num);
-  void *paddr = frame_table_insert(page->page_num, page->writeable, park);
+  void *paddr = frame_table_insert(page->page_num, page->writeable);
   page->paddr = paddr;
   page->status = PAGE_FRAME;
 }
@@ -201,8 +201,8 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
     case PAGE_FRAME:
       // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false
       // ie: when prog writes to a block of code (marked as read only)
-      printf("PAGE FRAME\n");
-      printf("page status: %d page num: %d paddr: %d writeable: %d\n", page->status, page->page_num, page->paddr, page->writeable);
+      // printf("PAGE FRAME\n");
+      // printf("page status: %d page num: %d paddr: %d writeable: %d\n", page->status, page->page_num, page->paddr, page->writeable);
       supp_pt_release_lock(supp_pt);
       return false;
       break;
@@ -213,18 +213,19 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
       read in from swap into recieved paddr
       install into page
       */
-      printf("PAGE SWAP\n");
-      supp_pt_assign_frame(page, true);
-      swap_table_read_from(page->swap_slot_id, page->paddr);
+      // printf("PAGE SWAP\n");
+      // supp_pt_assign_frame(page, true);
+      // swap_table_read_from(page->swap_slot_id, page->paddr);
       
-      if (!install_page(page->page_num, page->paddr, page->writeable)){
-        palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
-        supp_pt_release_lock(supp_pt);
-        return false;
-      }
-      frame_table_release_park(page->paddr);
-      supp_pt_release_lock(supp_pt);
-      return true;
+      // if (!install_page(page->page_num, page->paddr, page->writeable)){
+      //   palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+      //   supp_pt_release_lock(supp_pt);
+      //   return false;
+      // }
+      // frame_table_release_park(page->paddr);
+      // supp_pt_release_lock(supp_pt);
+      // return true;
+      return false;
       break;
     default:
       printf("NO HANDLER FOR OTHER STATUS\n");

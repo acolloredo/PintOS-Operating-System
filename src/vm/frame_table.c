@@ -53,7 +53,7 @@ void fill_frames(int num_frames){
     frame->page_num = -1;
     frame->writeable = NULL;
     frame->thread_owner = NULL;
-    frame->park = false;
+    // frame->park = false;
     hash_insert(&frame_table->hash_table, &frame->hash_elem);
     counter++;
   }
@@ -68,7 +68,7 @@ struct frame *find_frame(void){
   hash_first(&i, &frame_table->hash_table);
   while (hash_next(&i)){
     struct frame *frame = hash_entry(hash_cur(&i), struct frame, hash_elem);
-    if (frame->allocated == false && frame->park == false){
+    if (frame->allocated == false){ //  && frame->park == false
       output = frame;
       break;
     }
@@ -102,22 +102,22 @@ struct frame *find_frame_index(int index){
   unlock supp pt
 */
 struct frame *evict_frame(void){
-  // int random_int = random_ulong()%frame_table->num_frames;
-  // struct frame *frame = find_frame_index(random_int);
-  // struct lock supp_pt_lock = frame->thread_owner->supp_pt.supp_lock;
-  // while (frame->thread_owner != thread_current() && lock_try_acquire(&supp_pt_lock) == false){
-  //   random_int = random_ulong()%frame_table->num_frames;
-  //   frame = find_frame_index(random_int);
-  //   supp_pt_lock = frame->thread_owner->supp_pt.supp_lock;
-  // }
-
-  struct frame *frame = NULL;
-  struct hash_iterator i;
-  hash_first(&i, &frame_table->hash_table);
-  while (hash_next(&i)){
-    frame = hash_entry(hash_cur(&i), struct frame, hash_elem);
-    if ((frame->thread_owner != thread_current() && lock_try_acquire(&frame->thread_owner->supp_pt.supp_lock) == false) ||)
+  int random_int = random_ulong()%frame_table->num_frames;
+  struct frame *frame = find_frame_index(random_int);
+  struct lock supp_pt_lock = frame->thread_owner->supp_pt.supp_lock;
+  while (frame->thread_owner != thread_current() && lock_try_acquire(&supp_pt_lock) == false){
+    random_int = random_ulong()%frame_table->num_frames;
+    frame = find_frame_index(random_int);
+    supp_pt_lock = frame->thread_owner->supp_pt.supp_lock;
   }
+
+  // struct frame *frame = NULL;
+  // struct hash_iterator i;
+  // hash_first(&i, &frame_table->hash_table);
+  // while (hash_next(&i)){
+  //   frame = hash_entry(hash_cur(&i), struct frame, hash_elem);
+  //   if ((frame->thread_owner != thread_current() && lock_try_acquire(&frame->thread_owner->supp_pt.supp_lock) == false) ||)
+  // }
 
   // print_frame_table(false);
   // at this point, frame has been found
@@ -158,30 +158,30 @@ struct frame *evict_frame(void){
 //   return output_paddr;
 // }
 
-void *frame_table_insert(void *page_num, bool writeable, bool park){
+void *frame_table_insert(void *page_num, bool writeable){
   frame_table_lock_acquire();
 
-  if (frame_table->frames_filled == false){
-    fill_frames(2); // TODO SHOULD BE 300
-  }
-  frame_table->frames_filled = true;
+  // if (frame_table->frames_filled == false){
+  //   fill_frames(2); // TODO SHOULD BE 300
+  // }
+  // frame_table->frames_filled = true;
 
   struct frame *found_frame = find_frame();
   if (found_frame == NULL){
     // print_frame_table(true);
-    printf("RAN OUT OF FRAMES OR ARE ALL PARKED\n");
+    // printf("RAN OUT OF FRAMES OR ARE ALL PARKED\n");
     // DO SWAP HERE
-    found_frame = evict_frame();
+    // found_frame = evict_frame();
     
-    // frame_table_lock_release();
-    // call_exit();
+    frame_table_lock_release();
+    call_exit();
   }
 
   found_frame->allocated = true;
   found_frame->page_num = page_num;
   found_frame->writeable = writeable;
   found_frame->thread_owner = thread_current();
-  found_frame->park = park;
+  // found_frame->park = park;
   void *output_paddr = found_frame->paddr;
   // printf("INPUT PAGE NUM %d\n", page_num);
   // printf("frame paddr: %d page num: %d allocated: %d writeable: %d\n", found_frame->paddr, found_frame->page_num, found_frame->allocated, found_frame->writeable);
@@ -196,7 +196,7 @@ void frame_table_release_park(void *paddr){
   frame.paddr = paddr;
   struct hash_elem *elem = hash_find(&frame_table->hash_table, &frame.hash_elem);
   struct frame *found_frame = hash_entry (elem, struct frame, hash_elem);
-  found_frame->park = false;
+  // found_frame->park = false;
   frame_table_lock_release();
 }
 
@@ -206,7 +206,7 @@ void frame_table_init(void) {
     lock_init(&frame_table->hash_table_lock);
     frame_table->frames_filled = false;
     frame_table->num_frames = 0;
-    // fill_frames(2);
+    fill_frames(1000);
 } 
 
 void print_frame_table(bool print_unallocated){

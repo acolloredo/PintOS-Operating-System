@@ -528,9 +528,9 @@ setup_stack(void **esp)
   uint8_t *kpage;
   bool success = false;
 
-  kpage = palloc_get_page(PAL_USER | PAL_ZERO);
+  // kpage = palloc_get_page(PAL_USER | PAL_ZERO);
   // printf("SET UP STAGE PAGE %d\n", ((uint8_t *)PHYS_BASE) - PGSIZE);
-  // kpage = frame_table_insert(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE), true);
+  kpage = frame_table_insert(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE), true);
   // kpage = supp_pt_insert_stack(&thread_current()->supp_pt, ((uint8_t *)PHYS_BASE) - PGSIZE);
   if (kpage != NULL)
   {

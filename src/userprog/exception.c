@@ -157,11 +157,11 @@ page_fault (struct intr_frame *f)
    curr->bottom_of_stack = f->esp;
 
   if (is_kernel_vaddr(fault_addr)){
-    printf("KERNEL VADDR\n");
+    // printf("KERNEL VADDR\n");
     call_exit();
   }
   if (fault_addr == NULL){
-    printf("NULL FAULT ADDR\n");
+    // printf("NULL FAULT ADDR\n");
     // debug_backtrace_all();
     call_exit();
   }
@@ -170,7 +170,7 @@ page_fault (struct intr_frame *f)
   if (addr_in_page){
     return;
   } else {
-    printf("CHECK PAGE TABLE RETURNED FALSE\n");
+    // printf("CHECK PAGE TABLE RETURNED FALSE\n");
     call_exit();
   }
 
