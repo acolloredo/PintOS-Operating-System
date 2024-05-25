@@ -18,8 +18,15 @@ bool slot_less(const struct hash_elem *a_elem, const struct hash_elem *b_elem, v
   return a_slot->slot_id < b_slot->slot_id;
 }
 
+void swap_table_lock_acquire(void){
+  lock_acquire(&swap_table->swap_table_lock);
+}
+
+void swap_table_lock_release(void){
+  lock_release(&swap_table->swap_table_lock);
+}
+
 void swap_table_init(void){
-  // printf("HERE HERE HERE\n");
   swap_table = malloc(sizeof *swap_table);
   if (swap_table == NULL){
     printf("NO MORE MALLOC SPACE\n");
@@ -32,6 +39,7 @@ void swap_table_init(void){
   }
   swap_table->block_size = block_size(swap_table->block_device);
   hash_init(&swap_table->hash_table, slot_hash, slot_less, NULL);
+  lock_init(&swap_table->swap_table_lock);
   for (int id = 0; id < swap_table->block_size/8; id++){
     // printf("ID %d\n", id);
     struct swap_slot *slot = malloc(sizeof *slot);
@@ -41,6 +49,61 @@ void swap_table_init(void){
     hash_insert(&swap_table->hash_table, &slot->hash_elem);
   }
   // printf("block size %d\n", swap_table->block_size);
+}
+
+struct swap_slot *find_slot(void){
+  struct swap_slot *output = NULL;
+  struct hash_iterator i;
+
+  hash_first(&i, &swap_table->hash_table);
+  while (hash_next(&i)){
+    struct swap_slot *slot = hash_entry (hash_cur(&i), struct swap_slot, hash_elem);
+    if (slot->allocated == false){
+      output = slot;
+      break;
+    }
+  }
+
+  return output;
+}
+
+// SUPP PT SHOULD BE LOCKED HERE (or do we lock the page instead)
+// frame table is writing into this
+int swap_table_write_into(void *paddr){
+  swap_table_lock_acquire();
+
+  struct swap_slot *swap_slot = find_slot();
+  if (swap_slot == NULL){
+    PANIC("RAN OUT OF SWAP");
+  }
+  for (int i = 0; i < 8; i++){
+    block_write(swap_table->block_device, swap_slot->slot_id+i, paddr+(512*i));
+  }
+  int output_id = swap_slot->slot_id;
+
+  swap_table_lock_release();
+
+  return output_id;
+}
+
+void swap_table_read_from(void *paddr, int slot_id) {
+  swap_table_lock_acquire();
+
+  struct swap_slot found_slot;
+  found_slot.slot_id = slot_id;
+  struct hash_elem *found_elem = hash_find(&swap_table->hash_table, &found_slot.hash_elem);
+  if (!found_elem) {
+    call_exit();
+  }
+
+  struct swap_slot *read_slot = hash_entry(found_elem, struct swap_slot, hash_elem);
+
+  for (int i = 0; i < 8; i++){
+    block_read(swap_table->block_device, read_slot->slot_id+i, paddr+(512*i));
+  }
+
+  swap_table_lock_release();
+  return;
 }
 
 // 8 blocks in a page
@@ -55,7 +118,7 @@ void swap_table_init(void){
 
 // SUPP PT SHOULD BE LOCKED HERE
 
-void swap_table_write_into()
+// void swap_table_write_into()
 
 // swap_table_read_from (swap id)
 // find the slot specified

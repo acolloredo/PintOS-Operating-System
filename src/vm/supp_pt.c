@@ -14,7 +14,7 @@
 #include "userprog/file_lock.h"
 #include "userprog/pagedir.h"
 
-/** Adds a mapping from user virtu5al address UPAGE to kernel
+/** Adds a mapping from user virtual address UPAGE to kernel
    virtual address KPAGE to the page table.
    If WRITABLE is true, the user process may modify the page;
    otherwise, it is read-only.
@@ -173,12 +173,30 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
       supp_pt_release_lock(supp_pt);
       return false;
       break;
+    case PAGE_SWAP:
+      supp_pt_assign_frame(page);
+
     default:
       printf("NO HANDLER FOR OTHER STATUS\n");
       supp_pt_release_lock(supp_pt);
       return false;
       break;
   }
+}
+
+struct page *find_page_from_page_num(struct supp_pt *supp_pt, void *page_num) {
+  struct hash_iterator i;
+  struct page *found = NULL;
+
+  hash_first(&i, &supp_pt->hash_table);
+  while (hash_next(&i)){
+    struct page *page = hash_entry(hash_cur(&i), struct page, hash_elem);
+    if (page->page_num == page_num) {
+      found = page;
+      break;
+    }
+  }
+  return found;
 }
 
 void print_supp_pt(struct supp_pt *supp_pt){

@@ -528,7 +528,7 @@ setup_stack(void **esp)
   bool success = false;
 
   // kpage = palloc_get_page(PAL_USER | PAL_ZERO);
-  kpage = frame_table_insert_stack(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE));
+  kpage = frame_table_insert(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE), true);
   if (kpage != NULL)
   {
     success = install_page(((uint8_t *)PHYS_BASE) - PGSIZE, kpage, true);
