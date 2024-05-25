@@ -22,6 +22,7 @@
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
 #include "vm/supp_pt.h"
+#include "vm/frame_table.h"
 
 #define MAX_COMMAND_SIZE 1024
 #define MAX_ARG_NUM 128
@@ -527,8 +528,10 @@ setup_stack(void **esp)
   uint8_t *kpage;
   bool success = false;
 
-  // kpage = palloc_get_page(PAL_USER | PAL_ZERO);
-  kpage = frame_table_insert_stack(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE));
+  kpage = palloc_get_page(PAL_USER | PAL_ZERO);
+  // printf("SET UP STAGE PAGE %d\n", ((uint8_t *)PHYS_BASE) - PGSIZE);
+  // kpage = frame_table_insert(pg_round_down(((uint8_t *)PHYS_BASE) - PGSIZE), true);
+  // kpage = supp_pt_insert_stack(&thread_current()->supp_pt, ((uint8_t *)PHYS_BASE) - PGSIZE);
   if (kpage != NULL)
   {
     success = install_page(((uint8_t *)PHYS_BASE) - PGSIZE, kpage, true);

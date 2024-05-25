@@ -14,6 +14,10 @@
 #include "userprog/file_lock.h"
 #include "userprog/pagedir.h"
 
+void supp_pt_acquire_lock(struct supp_pt *supp_pt);
+void supp_pt_release_lock(struct supp_pt *supp_pt);
+void supp_pt_assign_frame(struct page *page, bool park);
+
 /** Adds a mapping from user virtu5al address UPAGE to kernel
    virtual address KPAGE to the page table.
    If WRITABLE is true, the user process may modify the page;
@@ -74,6 +78,8 @@ void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file
   page->writeable = writeable;
   page->paddr = NULL;
   page->ofs = ofs;
+  page->swap_slot_id = -1;
+  // printf("page status: %d page num: %d paddr: %d writeable: %d\n", page->status, page->page_num, page->paddr, page->writeable);
 
   supp_pt_acquire_lock(supp_pt);
   hash_insert(&supp_pt->hash_table, &page->hash_elem);
@@ -82,10 +88,33 @@ void supp_pt_insert_file(struct supp_pt *supp_pt, void *vaddr, struct file *file
 
 // only be called if your page is NOT in frame
 // this will assing a page into a frame
-void supp_pt_assign_frame(struct page *page){
-  void *paddr = frame_table_insert(page->page_num, page->writeable);
+void supp_pt_assign_frame(struct page *page, bool park){
+  // printf("PAGE page num %d\n", page->page_num);
+  void *paddr = frame_table_insert(page->page_num, page->writeable, park);
   page->paddr = paddr;
   page->status = PAGE_FRAME;
+}
+
+void *supp_pt_insert_stack(struct supp_pt *supp_pt, void *vaddr){
+  struct page *page = malloc (sizeof *page);
+  page->page_num = pg_round_down(vaddr);
+  page->writeable = true;
+  page->paddr = NULL;
+  page->swap_slot_id = -1;
+
+  // supp_pt_acquire_lock(supp_pt);
+  hash_insert(&supp_pt->hash_table, &page->hash_elem);
+  supp_pt_assign_frame(page, false);
+  if (!install_page(page->page_num, page->paddr, page->writeable)){
+    palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+    // printf("HERE HERE\n");
+    call_exit();
+    // supp_pt_release_lock(supp_pt);
+    // return false;
+  }
+  // supp_pt_release_lock(supp_pt);
+  // printf("HERE HERE\n");
+  return page->paddr;
 }
 
 bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
@@ -96,7 +125,9 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
   hash_find_page.page_num = page_num;
   struct hash_elem *found_elem = hash_find(&supp_pt->hash_table, &hash_find_page.hash_elem);
 
-  struct thread *t = thread_current();
+  // print_supp_pt(supp_pt);
+
+  // struct thread *t = thread_current();
 
   if (found_elem == NULL && is_stack_vaddr(vaddr, esp)) {
     // ADDR IN STACK
@@ -123,7 +154,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
   switch (page->status){
     case PAGE_FILE:
       // printf("PAGE FAULT ON PAGE WITH FILE STATUS\n");
-      supp_pt_assign_frame(page);
+      supp_pt_assign_frame(page, false);
       if (page->paddr == NULL){
         supp_pt_release_lock(supp_pt);
         return false;
@@ -152,7 +183,7 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
       return true;
       break;
     case PAGE_ZERO:
-      supp_pt_assign_frame(page);
+      supp_pt_assign_frame(page, false);
       if (page->paddr == NULL){
         supp_pt_release_lock(supp_pt);
         return false;
@@ -170,8 +201,30 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
     case PAGE_FRAME:
       // if it hits here, it means that the fault addr doesn't have permissions to modify the page, so return false
       // ie: when prog writes to a block of code (marked as read only)
+      printf("PAGE FRAME\n");
+      printf("page status: %d page num: %d paddr: %d writeable: %d\n", page->status, page->page_num, page->paddr, page->writeable);
       supp_pt_release_lock(supp_pt);
       return false;
+      break;
+    case PAGE_SWAP:
+      /*
+      lock supp pt
+      get a frame
+      read in from swap into recieved paddr
+      install into page
+      */
+      printf("PAGE SWAP\n");
+      supp_pt_assign_frame(page, true);
+      swap_table_read_from(page->swap_slot_id, page->paddr);
+      
+      if (!install_page(page->page_num, page->paddr, page->writeable)){
+        palloc_free_page(page->paddr); // SHOULD THIS BE SENT TO FRAME TABLE?
+        supp_pt_release_lock(supp_pt);
+        return false;
+      }
+      frame_table_release_park(page->paddr);
+      supp_pt_release_lock(supp_pt);
+      return true;
       break;
     default:
       printf("NO HANDLER FOR OTHER STATUS\n");
@@ -181,8 +234,23 @@ bool supp_pt_check_mem(struct supp_pt *supp_pt, void *vaddr, void *esp){
   }
 }
 
+// THIS FUNCTION ASSUMES YOU HAVE THE LOCK ON THE SUPP PT ALREADY
+struct page *supp_pt_find_page(struct supp_pt *supp_pt, void *page_num){
+  // printf("FINDING PAGE NUM %d\n", page_num);
+  // print_supp_pt(supp_pt);
+  struct page hash_find_page;
+  hash_find_page.page_num = page_num;
+  struct hash_elem *found_elem = hash_find(&supp_pt->hash_table, &hash_find_page.hash_elem);
+  if (found_elem == NULL){
+    printf("FOUND ELEM FOUND NULL\n");
+    call_exit();
+  }
+  struct page *page = hash_entry(found_elem, struct page, hash_elem);
+  return page;
+}
+
 void print_supp_pt(struct supp_pt *supp_pt){
-  supp_pt_acquire_lock(supp_pt);
+  // supp_pt_acquire_lock(supp_pt);
 
   struct hash_iterator i;
 
@@ -194,5 +262,5 @@ void print_supp_pt(struct supp_pt *supp_pt){
   }
   printf("SUPP TABLE END\n");
 
-  supp_pt_release_lock(supp_pt);
+  // supp_pt_release_lock(supp_pt);
 }

@@ -5,6 +5,7 @@
 #include <inttypes.h>
 #include <hash.h>
 #include "devices/block.h"
+#include "threads/synch.h"
 // typedef uint32_t block_sector_t;
 // typedef uint32_t block_sector_t;
 
@@ -24,11 +25,13 @@ struct swap_table {
   block_sector_t block_size; // uint32
   // will prob need a hash table for swap slot
   struct hash hash_table;
+  struct lock swap_table_lock;
 };
 
 struct swap_table *swap_table;
 
 void swap_table_init(void);
-
+int swap_table_write_into(void *paddr);
+void swap_table_read_from(int slot_id, void *paddr);
 
 #endif /**< vm/swap_table.h */
