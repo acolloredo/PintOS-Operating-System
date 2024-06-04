@@ -40,6 +40,15 @@ free_map_allocate (size_t cnt, block_sector_t *sectorp)
   return sector != BITMAP_ERROR;
 }
 
+/** Check if there are CNT empty spaces available for use. */
+bool free_map_check_space (size_t cnt) {
+  size_t start = 0;
+  size_t end = bitmap_size(free_map);
+  
+  // bitmap_count is exclusive, this could cause an issue. Check back.
+  return bitmap_count(free_map, start, end, 0);
+}
+
 /** Makes CNT sectors starting at SECTOR available for use. */
 void
 free_map_release (block_sector_t sector, size_t cnt)
