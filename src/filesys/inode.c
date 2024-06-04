@@ -10,14 +10,35 @@
 /** Identifies an inode. */
 #define INODE_MAGIC 0x494e4f44
 
+/** Block of 128 pointers to blocks.
+   Must be exactly BLOCK_SECTOR_SIZE bytes long. */
+struct indirect_block
+  {
+    block_sector_t direct_blocks[128];
+  };
+
+/** Block of 128 pointers to blocks of 128 pointers to blocks.
+ *  Total of 16384 blocks.
+ *  Must be exactly BLOCK_SECTOR_SIZE bytes long. */
+struct dbl_indirect_block
+  {
+    struct indirect_block indirect_blocks[128];
+  };
+
 /** On-disk inode.
    Must be exactly BLOCK_SECTOR_SIZE bytes long. */
 struct inode_disk
   {
-    block_sector_t start;               /**< First data sector. */
-    off_t length;                       /**< File size in bytes. */
-    unsigned magic;                     /**< Magic number. */
-    uint32_t unused[125];               /**< Not used. */
+    // block_sector_t start;               /**< First data sector. */
+    // off_t length;                       /**< File size in bytes. */
+    // unsigned magic;                     /**< Magic number. */
+    // uint32_t unused[125];               /**< Not used. */
+
+    off_t length;
+    unsigned magic;
+    block_sector_t direct_blocks[124];
+    struct indirect_block indirect_block;
+    struct dbl_indirect_block dbl_indirect_block;
   };
 
 /** Returns the number of sectors to allocate for an inode SIZE
