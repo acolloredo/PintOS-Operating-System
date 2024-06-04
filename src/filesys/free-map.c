@@ -44,9 +44,9 @@ free_map_allocate (size_t cnt, block_sector_t *sectorp)
 bool free_map_check_space (size_t cnt) {
   size_t start = 0;
   size_t end = bitmap_size(free_map);
-  
+
   // bitmap_count is exclusive, this could cause an issue. Check back.
-  return bitmap_count(free_map, start, end, 0);
+  return bitmap_count(free_map, start, end, 0) >= cnt;
 }
 
 /** Makes CNT sectors starting at SECTOR available for use. */
