@@ -306,13 +306,38 @@ inode_close (struct inode *inode)
       /* Deallocate blocks if removed. */
       if (inode->removed) 
         {
-          free_map_release (inode->sector, 1);
-          free_map_release (inode->data.start,
-                            bytes_to_sectors (inode->data.length)); 
+          free_map_release (inode->sector, 1); 
+          inode_close_blocks(inode) ;
         }
 
       free (inode); 
     }
+}
+
+void inode_close_blocks(struct inode *inode) {
+  size_t blocks_to_close = bytes_to_sectors(inode->data.length);
+
+  for (size_t i = 0; i < DIR_BLOCK_SECTORS; i++) {
+    if (blocks_to_close <= 0) return;
+    free_map_release(inode->data.blocks[i], 1);
+    blocks_to_close--;
+  }
+
+  for (size_t i = 0; i < INDIR_BLOCK_SECTORS; i++) {
+    if (blocks_to_close <= 0) return;
+    free_map_release(inode->data.indir_block->blocks[i], 1);
+    blocks_to_close--;
+  }
+
+  size_t indir_blocks_needed = (blocks_to_close / INDIR_BLOCK_SECTORS) + 1;
+
+  for (size_t i = 0; i < indir_blocks_needed; i++) {
+    for (size_t j = 0; j < INDIR_BLOCK_SECTORS; j++) {
+      if (blocks_to_close <= 0) return;
+      free_map_release(inode->data.dbl_indir_block->indir_blocks[i]->blocks[j], 1);
+      blocks_to_close--;
+    }
+  }
 }
 
 /** Marks INODE to be deleted when it is closed by the last caller who
