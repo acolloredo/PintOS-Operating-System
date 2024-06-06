@@ -9,15 +9,35 @@
 
 /** Identifies an inode. */
 #define INODE_MAGIC 0x494e4f44
+#define DIR_BLOCK_SECTORS 124
+#define INDIR_BLOCK_SECTORS 128
+#define DBL_INDIR_BLOCK_SECTORS (128 * 128)
+
+/** Block of 128 pointers to blocks.
+ *  Total of 128 blocks OR 64KB of data
+   Must be exactly BLOCK_SECTOR_SIZE bytes long. */
+struct indirect_block
+  {
+    block_sector_t blocks[128];
+  };
+
+/** Block of 128 pointers to blocks of 128 pointers to blocks.
+ *  Total of 16384 blocks OR 8MB of data
+ *  Must be exactly BLOCK_SECTOR_SIZE bytes long. */
+struct dbl_indirect_block
+  {
+    block_sector_t indir_blocks[128];
+  };
 
 /** On-disk inode.
    Must be exactly BLOCK_SECTOR_SIZE bytes long. */
 struct inode_disk
   {
-    block_sector_t start;               /**< First data sector. */
-    off_t length;                       /**< File size in bytes. */
-    unsigned magic;                     /**< Magic number. */
-    uint32_t unused[125];               /**< Not used. */
+    off_t length;
+    unsigned magic;
+    block_sector_t blocks[DIR_BLOCK_SECTORS];  /**< First 124 blocks of data. */
+    block_sector_t indir_block;               /**< Next 128 blocks of data. */
+    block_sector_t dbl_indir_block;           /**< Next 128 * 128 blocks of data. */
   };
 
 /** Returns the number of sectors to allocate for an inode SIZE
@@ -47,8 +67,35 @@ static block_sector_t
 byte_to_sector (const struct inode *inode, off_t pos) 
 {
   ASSERT (inode != NULL);
-  if (pos < inode->data.length)
-    return inode->data.start + pos / BLOCK_SECTOR_SIZE;
+  if (pos < inode->data.length){
+    size_t blocks_in = pos / BLOCK_SECTOR_SIZE;
+    
+    // pos in direct blocks
+    if (blocks_in < DIR_BLOCK_SECTORS)
+      return inode->data.blocks[blocks_in];
+
+    // pos in indirect block
+    else if (blocks_in < DIR_BLOCK_SECTORS + INDIR_BLOCK_SECTORS){
+      struct indirect_block indir_block_struct;
+      block_read(fs_device, inode->data.indir_block, &indir_block_struct);
+      return indir_block_struct.blocks[blocks_in - DIR_BLOCK_SECTORS];
+    }
+
+    // pos in dbl_indirect block
+    else {
+      size_t sectors_left = blocks_in - DIR_BLOCK_SECTORS - INDIR_BLOCK_SECTORS;
+      size_t indir_block_index = sectors_left / INDIR_BLOCK_SECTORS;
+      size_t offset_in_indir = indir_block_index != 0 ? sectors_left % (INDIR_BLOCK_SECTORS * indir_block_index) : sectors_left;
+
+      struct dbl_indirect_block dbl_indir_block_struct;
+      block_read(fs_device, inode->data.dbl_indir_block, &dbl_indir_block_struct);
+
+      struct indirect_block indir_block_struct;
+      block_read(fs_device, dbl_indir_block_struct.indir_blocks[indir_block_index], &indir_block_struct);
+
+      return indir_block_struct.blocks[offset_in_indir];
+    }
+  }
   else
     return -1;
 }
@@ -73,7 +120,6 @@ bool
 inode_create (block_sector_t sector, off_t length)
 {
   struct inode_disk *disk_inode = NULL;
-  bool success = false;
 
   ASSERT (length >= 0);
 
@@ -82,27 +128,104 @@ inode_create (block_sector_t sector, off_t length)
   ASSERT (sizeof *disk_inode == BLOCK_SECTOR_SIZE);
 
   disk_inode = calloc (1, sizeof *disk_inode);
-  if (disk_inode != NULL)
-    {
-      size_t sectors = bytes_to_sectors (length);
-      disk_inode->length = length;
-      disk_inode->magic = INODE_MAGIC;
-      if (free_map_allocate (sectors, &disk_inode->start)) 
-        {
-          block_write (fs_device, sector, disk_inode);
-          if (sectors > 0) 
-            {
-              static char zeros[BLOCK_SECTOR_SIZE];
-              size_t i;
-              
-              for (i = 0; i < sectors; i++) 
-                block_write (fs_device, disk_inode->start + i, zeros);
-            }
-          success = true; 
-        } 
-      free (disk_inode);
+  if (disk_inode == NULL) {
+    return false;
+  }
+
+  size_t sectors = bytes_to_sectors (length);
+  disk_inode->length = length;
+  disk_inode->magic = INODE_MAGIC;
+
+  // Check to see if there is enough empty slots in free map for sectors
+  if (!free_map_check_space(sectors)) {
+    free(disk_inode);
+    return false;
+  }
+
+  static char zeros[BLOCK_SECTOR_SIZE];
+
+  // If initial size can fit into direct blocks
+  if (sectors > 0) {
+    // For each sector, allocate one free block and store it in direct_blocks
+    for (size_t i = 0; i < sectors; i++) {
+      if (i >= DIR_BLOCK_SECTORS) break;
+      if (free_map_allocate(1, &disk_inode->blocks[i])) {
+        // Write zeros to that sector
+        block_write (fs_device, disk_inode->blocks[i], zeros);
+      } else {
+        // Not enough space to allocate. Fail.
+        return false;
+      }
     }
-  return success;
+  }
+
+  // Need to store in indirect
+  if (sectors > DIR_BLOCK_SECTORS) {
+    struct indirect_block *indir_block_struct = malloc(sizeof(struct indirect_block));
+
+    // Allocate a space for the indirect block
+    if (!free_map_allocate(1, &disk_inode->indir_block)) {
+      free(disk_inode);
+      return false;
+    }
+
+    // Write to indirect block
+    for (size_t i = 0; i < sectors - DIR_BLOCK_SECTORS; i++) {
+      if (i >= INDIR_BLOCK_SECTORS) break;
+      if (free_map_allocate(1, &indir_block_struct->blocks[i]))
+        block_write (fs_device, indir_block_struct->blocks[i], zeros);
+      else return false;
+    }
+
+    // Write indirect_block to disk at sector
+    block_write (fs_device, disk_inode->indir_block, indir_block_struct);
+    free(indir_block_struct);
+  }
+
+  // Need to store in dbl_indirect
+  if (sectors > DIR_BLOCK_SECTORS + INDIR_BLOCK_SECTORS) {
+    struct dbl_indirect_block *dbl_indir_block_struct = malloc(sizeof (struct dbl_indirect_block));
+
+    // Allocate a space for the dbl_indirect block
+    if (!free_map_allocate(1, &disk_inode->dbl_indir_block)) {
+      free(disk_inode);
+      return false;
+    }
+
+    size_t sectors_left = sectors - DIR_BLOCK_SECTORS - INDIR_BLOCK_SECTORS;
+    size_t indir_blocks_needed = (sectors_left / INDIR_BLOCK_SECTORS) + 1;
+
+    for (size_t i = 0; i < indir_blocks_needed; i++) {
+      struct indirect_block *indir_block_struct = malloc(sizeof(struct indirect_block));
+
+      if (!free_map_allocate(1, &dbl_indir_block_struct->indir_blocks[i])) {
+        free(disk_inode);
+        return false;
+      }
+      
+      for (size_t i = 0; i < INDIR_BLOCK_SECTORS; i++) {
+        if (sectors_left <= 0) break;
+        if (free_map_allocate(1, &indir_block_struct->blocks[i])){
+          block_write (fs_device, indir_block_struct->blocks[i], zeros);
+          sectors_left--;
+        }
+        else return false;
+      }
+
+      // Write the indirect block in the dbl_indirect block to disk
+      block_write (fs_device, dbl_indir_block_struct->indir_blocks[i], indir_block_struct);
+      free(indir_block_struct);
+    }
+    // Write dbl_indirect_block to disk at sector
+    block_write (fs_device, disk_inode->dbl_indir_block, dbl_indir_block_struct);
+    free(dbl_indir_block_struct);
+  }
+
+  // Write disk_inode to disk at sector
+  block_write (fs_device, sector, disk_inode);
+  free(disk_inode);
+
+  return true;
 }
 
 /** Reads an inode from SECTOR
@@ -176,13 +299,52 @@ inode_close (struct inode *inode)
       /* Deallocate blocks if removed. */
       if (inode->removed) 
         {
-          free_map_release (inode->sector, 1);
-          free_map_release (inode->data.start,
-                            bytes_to_sectors (inode->data.length)); 
+          free_map_release (inode->sector, 1); 
+          inode_close_blocks(inode) ;
         }
 
       free (inode); 
     }
+}
+
+void inode_close_blocks(struct inode *inode) {
+  size_t blocks_to_close = bytes_to_sectors(inode->data.length);
+
+  for (size_t i = 0; i < DIR_BLOCK_SECTORS; i++) {
+    if (blocks_to_close <= 0) return;
+    free_map_release(inode->data.blocks[i], 1);
+    blocks_to_close--;
+  }
+
+  if (blocks_to_close > 0){
+    struct indirect_block indir_block_struct;
+    block_read(fs_device, inode->data.indir_block, &indir_block_struct);
+
+    for (size_t i = 0; i < INDIR_BLOCK_SECTORS; i++) {
+      if (blocks_to_close <= 0) return;
+      free_map_release(indir_block_struct.blocks[i], 1);
+      blocks_to_close--;
+    }
+  }
+
+  if (blocks_to_close > 0) {
+    size_t indir_blocks_needed = (blocks_to_close / INDIR_BLOCK_SECTORS) + 1;
+
+    struct dbl_indirect_block dbl_indir_block_struct;
+    block_read(fs_device, inode->data.dbl_indir_block, &dbl_indir_block_struct);
+
+    for (size_t i = 0; i < indir_blocks_needed; i++) {
+
+      struct indirect_block indir_block_struct;
+      block_read(fs_device, dbl_indir_block_struct.indir_blocks[i], &indir_block_struct);
+
+      for (size_t j = 0; j < INDIR_BLOCK_SECTORS; j++) {
+        if (blocks_to_close <= 0) return;
+        free_map_release(indir_block_struct.blocks[j], 1);
+        blocks_to_close--;
+      }
+    }
+  }
 }
 
 /** Marks INODE to be deleted when it is closed by the last caller who
