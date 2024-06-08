@@ -60,6 +60,11 @@ file_get_inode (struct file *file)
   return file->inode;
 }
 
+int file_get_inumber (struct file *file){
+  struct inode *inode = file_get_inode(file);
+  return inode_get_inumber(inode);
+}
+
 /** Reads SIZE bytes from FILE into BUFFER,
    starting at the file's current position.
    Returns the number of bytes actually read,
