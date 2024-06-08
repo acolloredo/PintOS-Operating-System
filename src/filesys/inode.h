@@ -20,5 +20,6 @@ void inode_deny_write (struct inode *);
 void inode_allow_write (struct inode *);
 off_t inode_length (const struct inode *);
 void inode_close_blocks(struct inode *);
+bool inode_extend(struct inode *, off_t offset, size_t size);
 
 #endif /**< filesys/inode.h */

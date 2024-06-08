@@ -402,6 +402,7 @@ struct file_descrip *find_file(struct list *list, int fd){
       output = curr_obj;
       break;
     }
+    curr = list_next(curr);
   }
   intr_set_level (old_level);
   return output;
