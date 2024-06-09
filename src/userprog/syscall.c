@@ -166,6 +166,22 @@ syscall_handler(struct intr_frame *f UNUSED)
   const char *dir_name;
   // printf("HERE\n");
   switch (sys_call_num){
+    case SYS_CHDIR:
+      printf("\nSYS CHDIR\n");
+      call_exit();
+      break;
+    case SYS_READDIR:
+      printf("\nSYS READDIR");
+      call_exit();
+      break;
+    case SYS_ISDIR:
+      printf("\nSYS ISDIR\n");
+      call_exit();
+      break;
+    case SYS_INUMBER:
+      printf("\n SYS INUMBER\n"); 
+      call_exit();
+      break;
     case SYS_MKDIR:
       // printf("\nSYS_MKDIR START\n");
       pop_gen(&f->esp, &dir_name, sizeof dir_name);

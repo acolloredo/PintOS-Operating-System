@@ -5,6 +5,7 @@
 #include <list.h>
 #include <stdint.h>
 #include "threads/synch.h"
+#include "devices/block.h"
 
 /** States in a thread's life cycle. */
 enum thread_status
@@ -112,6 +113,9 @@ struct thread
     // tid of parent thread
     tid_t parent_tid;
 
+    // current working directory
+    struct list curr_work_dir_list;
+
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /**< Page directory. */
@@ -137,6 +141,11 @@ struct child_pid {
    tid_t pid;
    bool waiting;
    struct list_elem elem;
+};
+
+struct curr_work_dir {
+  block_sector_t dir_sector;
+  struct list_elem elem;
 };
 
 /** If false (default), use round-robin scheduler.
