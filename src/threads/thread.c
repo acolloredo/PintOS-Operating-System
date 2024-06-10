@@ -16,6 +16,7 @@
 #include <inttypes.h>
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
+#include "filesys/filesys.h"
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -562,11 +563,11 @@ init_thread (struct thread *t, const char *name, int priority)
   sema_init(&t->wait_sema, 0);
   sema_init(&t->child_init_semaphore, 0);
 
+  list_init(&t->curr_work_dir_list);
+  
   old_level = intr_disable ();
   list_push_back (&all_list, &t->allelem);
   intr_set_level (old_level);
-
-  list_init(&t->curr_work_dir_list);
 }
 
 /** Adds a child pid to the thread "t"s child_list. */

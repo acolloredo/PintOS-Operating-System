@@ -145,7 +145,7 @@ struct child_pid {
 
 struct curr_work_dir {
   block_sector_t dir_sector;
-  struct list_elem elem;
+  struct list_elem list_elem;
 };
 
 /** If false (default), use round-robin scheduler.
