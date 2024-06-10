@@ -9,6 +9,7 @@
 
 /** Identifies an inode. */
 #define INODE_MAGIC 0x494e4f44
+#define DIR_MAGIC 0x1820560
 #define DIR_BLOCK_SECTORS 124
 #define INDIR_BLOCK_SECTORS 128
 #define DBL_INDIR_BLOCK_SECTORS (INDIR_BLOCK_SECTORS * INDIR_BLOCK_SECTORS)
@@ -118,7 +119,7 @@ inode_init (void)
    Returns true if successful.
    Returns false if memory or disk allocation fails. */
 bool
-inode_create (block_sector_t sector, off_t length)
+inode_create (block_sector_t sector, off_t length, bool is_dir)
 {
   struct inode_disk *disk_inode = NULL;
 
@@ -135,7 +136,7 @@ inode_create (block_sector_t sector, off_t length)
 
   size_t sectors = bytes_to_sectors (length);
   disk_inode->length = length;
-  disk_inode->magic = INODE_MAGIC;
+  disk_inode->magic = is_dir ? DIR_MAGIC : INODE_MAGIC;
 
   // Check to see if there is enough empty slots in free map for sectors
   if (!free_map_check_space(sectors)) {

@@ -91,6 +91,10 @@ start_process(void *file_name_)
   if (!success)
     thread_exit();
 
+  struct curr_work_dir *root_dir = malloc(sizeof(struct curr_work_dir));
+  root_dir->dir_sector = ROOT_DIR_SECTOR;
+  list_push_back(&current_thread->curr_work_dir_list, &root_dir->list_elem);
+
   sema_up(&parent_thread->child_init_semaphore);
 
   /* Start the user process by simulating a return from an

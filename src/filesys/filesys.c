@@ -45,17 +45,63 @@ filesys_done (void)
 bool
 filesys_create (const char *name, off_t initial_size) 
 {
+  // printf("NAME %s\n", name);
+  char *actual_file_name = NULL;
+  struct inode *inode = NULL;
+  bool find_parent_inode_result = find_parent_inode(name, &actual_file_name, &inode);
+  // printf("RESULT %d inode pointer %p actual file name %s\n", find_parent_inode_result, inode, actual_file_name);
+
   block_sector_t inode_sector = 0;
-  struct dir *dir = dir_open_root ();
-  bool success = (dir != NULL
-                  && free_map_allocate (1, &inode_sector)
-                  && inode_create (inode_sector, initial_size)
-                  && dir_add (dir, name, inode_sector));
-  if (!success && inode_sector != 0) 
-    free_map_release (inode_sector, 1);
-  dir_close (dir);
+  struct dir *dir = NULL;
+  // struct dir *dir = dir_open_root ();
+  // struct dir *dir = inode == NULL ? dir_open_root() ? dir_open(inode);
+  if (inode == NULL){
+    dir = dir_open_root();
+  } else {
+    dir = dir_open(inode);
+  }
+
+  // dir_print(dir);
+
+  bool success = dir != NULL;
+  if (success == false){
+    printf("dir is null\n");
+    dir_close (dir);
+    return false;
+  }
+  success = free_map_allocate (1, &inode_sector);
+  if (success == false){
+    printf("free map allocate failed\n");
+    dir_close (dir);
+    return false;
+  }
+  success = inode_create (inode_sector, initial_size, false);
+  if (success == false){
+    printf("inode create failed\n");
+    dir_close (dir);
+    return false;
+  }
+  success = dir_add (dir, actual_file_name, inode_sector);
+  if (success == false){
+    // printf("dir add failed\n");
+    if (inode_sector != 0){
+      free_map_release (inode_sector, 1);
+    }
+    dir_close (dir);
+    return false;
+  }
 
   return success;
+
+  // bool success = (dir != NULL
+  //                 && free_map_allocate (1, &inode_sector)
+  //                 && inode_create (inode_sector, initial_size, false)
+  //                 && dir_add (dir, name, inode_sector));
+  // if (!success && inode_sector != 0) 
+  //   free_map_release (inode_sector, 1);
+  // dir_close (dir);
+
+  // return success;
 }
 
 /** Opens the file with the given NAME.
@@ -66,14 +112,34 @@ filesys_create (const char *name, off_t initial_size)
 struct file *
 filesys_open (const char *name)
 {
-  struct dir *dir = dir_open_root ();
-  struct inode *inode = NULL;
+  // printf("NAME %s\n", name);
+  char *actual_file_name = NULL;
+  struct inode *parent_inode = NULL;
+  bool find_parent_inode_result = find_parent_inode(name, &actual_file_name, &parent_inode);
+  // printf("RESULT %d inode pointer %p actual file name %s\n", find_parent_inode_result, parent_inode, actual_file_name);
+
+  // struct dir *dir = dir_open_root ();
+  // struct inode *inode = NULL;
+  struct dir *dir = NULL;
+
+  if (parent_inode == NULL){
+    dir = dir_open_root();
+  } else {
+    dir = dir_open(parent_inode);
+  }
+  // dir_print(dir);
+
+  struct inode *file_inode = NULL;
 
   if (dir != NULL)
-    dir_lookup (dir, name, &inode);
+    dir_lookup (dir, actual_file_name, &file_inode);
   dir_close (dir);
 
-  return file_open (inode);
+  // printf("NAME %s\n", name);
+
+  // printf("file inode %p\n", file_inode);
+
+  return file_open (file_inode);
 }
 
 /** Deletes the file named NAME.

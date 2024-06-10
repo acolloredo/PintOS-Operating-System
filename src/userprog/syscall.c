@@ -15,6 +15,7 @@
 #include "filesys/filesys.h"
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
+#include "filesys/directory.h"
 
 static void syscall_handler(struct intr_frame *);
 bool is_mem_safe(const void *vaddr);
@@ -151,7 +152,7 @@ syscall_handler(struct intr_frame *f UNUSED)
   const char *file_name; 
   unsigned inital_size;
 
-  const char *file;
+  // const char *file;
 
   // Args and Returns for WAIT
   pid_t pid;
@@ -162,7 +163,42 @@ syscall_handler(struct intr_frame *f UNUSED)
   off_t bytes_written = 0;
   unsigned position = 0;
 
+  const char *dir_name;
+  // printf("HERE\n");
   switch (sys_call_num){
+    case SYS_CHDIR:
+      printf("\nSYS CHDIR\n");
+      call_exit();
+      break;
+    case SYS_READDIR:
+      printf("\nSYS READDIR");
+      call_exit();
+      break;
+    case SYS_ISDIR:
+      printf("\nSYS ISDIR\n");
+      call_exit();
+      break;
+    case SYS_INUMBER:
+      printf("\n SYS INUMBER\n"); 
+      call_exit();
+      break;
+    case SYS_MKDIR:
+      // printf("\nSYS_MKDIR START\n");
+      pop_gen(&f->esp, &dir_name, sizeof dir_name);
+      // printf("dir name %s\n", dir_name);
+      if (strlen(dir_name) == 0){
+        // printf("DIR NAME IS EMPTY\n");
+        f->eax = false;
+        break;
+      }
+
+      bool result = dir_makedir(dir_name);
+      // printf("DIR MAKEDIR RESULT %d\n", result);
+
+      // call_exit();
+      f->eax = result;
+      // printf("DONE\n");
+      break;
     case SYS_HALT:
       shutdown_power_off();
       break;
@@ -235,38 +271,69 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     case SYS_CREATE:
+      // printf("\nSYS CREATE\n");
       pop_gen(&f->esp, &file_name, sizeof file_name);
+      // printf("file name %s\n", file_name);
       pop_gen(&f->esp, &inital_size, sizeof inital_size);
+      // printf("file size %d\n", inital_size);
       verify_mem(file_name);
       // is_mem_safe(file_name);
       // is_mem_safe(&inital_size);
       // create(file_name, inital_size);
+
+      if (strlen(file_name) == 0){
+        f->eax = 0;
+        break;
+      }
+
+      int file_name_length_create = strlen(file_name)+1;
+      char *copied_file_name_create = malloc(sizeof(char *)*file_name_length_create);
+      strlcpy(copied_file_name_create, file_name, file_name_length_create);
+
       acquire_file_lock();
-      bool create_output = filesys_create(file_name, inital_size);
+      bool create_output = filesys_create(copied_file_name_create, inital_size);
       release_file_lock();
       f->eax = create_output;
+      // printf("create output %d\n", create_output);
+      // dir_print_root();
+
+      free(copied_file_name_create);
       break;
     case SYS_REMOVE:
-      pop_gen(&f->esp, &file, sizeof file);
-      verify_mem(file);
+      pop_gen(&f->esp, &file_name, sizeof file_name);
+      verify_mem(file_name);
       acquire_file_lock();
-      bool remove_output = filesys_remove(file);
+      bool remove_output = filesys_remove(file_name);
       release_file_lock();
       f->eax = remove_output;
       // remove(file);
       break;
     case SYS_OPEN:
-      
+      // printf("\nSYS OPEN\n");
       thread = thread_current();
 
-      pop_gen(&f->esp, &file, sizeof file);
-      verify_mem(file);
+      pop_gen(&f->esp, &file_name, sizeof file_name);
+      verify_mem(file_name);
+
+      if (strlen(file_name) == 0){
+        f->eax = -1;
+        break;
+      }
+      
+      // printf("file name %s\n", file_name);
+      // printf("file name length %d\n", strlen(file_name));
+      int file_name_length = strlen(file_name)+1;
+      char *copied_file_name = malloc(sizeof(char *)*file_name_length);
+      strlcpy(copied_file_name, file_name, file_name_length);
+      // printf("COPIED FILE NAME %s\n", copied_file_name);
+      // printf("copied file name length %d\n", strlen(copied_file_name));
+
       acquire_file_lock();
-      struct file *file_obj = filesys_open(file);
+      struct file *file_obj = filesys_open(copied_file_name);
       release_file_lock();
       if (file_obj == NULL){
         f->eax = -1;
-        
+        free(copied_file_name);
         break;
       }
       file_descrip_obj = malloc(sizeof(struct file_descrip));
@@ -277,10 +344,9 @@ syscall_handler(struct intr_frame *f UNUSED)
       enum intr_level old_level_open = intr_disable();
       list_push_back(&thread->file_descrip_list, &file_descrip_obj->list_elem);
       intr_set_level (old_level_open);
-
+      // printf("file descriptor %d\n", file_descrip_obj->fd);
       f->eax = file_descrip_obj->fd;
-
-      
+      free(copied_file_name);
       break;
     case SYS_FILESIZE:
       
@@ -360,10 +426,11 @@ syscall_handler(struct intr_frame *f UNUSED)
       
       break;
     case SYS_CLOSE:
-      
+      // printf("\nSYS CLOSE\n");
       thread = thread_current();
 
       pop_gen(&f->esp, &fd, sizeof fd);
+      // printf("file descriptor %d\n", fd);
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
       if (file_descrip_obj == NULL){
         call_exit();
@@ -377,8 +444,6 @@ syscall_handler(struct intr_frame *f UNUSED)
       intr_set_level (old_level_close);
 
       free(file_descrip_obj);
-
-      
       break;
 
     case SYS_INUMBER:
@@ -398,7 +463,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     default:
-      // printf("NOT A WRITE SYSCALL\n");
+      printf("NOT A WRITE SYSCALL\n");
       call_exit();
       break;
   }

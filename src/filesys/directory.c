@@ -5,6 +5,9 @@
 #include "filesys/filesys.h"
 #include "filesys/inode.h"
 #include "threads/malloc.h"
+#include "filesys/free-map.h"
+
+#define SET_ENTRY_CNT 16
 
 /** A directory. */
 struct dir 
@@ -23,10 +26,34 @@ struct dir_entry
 
 /** Creates a directory with space for ENTRY_CNT entries in the
    given SECTOR.  Returns true if successful, false on failure. */
-bool
-dir_create (block_sector_t sector, size_t entry_cnt)
-{
-  return inode_create (sector, entry_cnt * sizeof (struct dir_entry));
+bool dir_create (block_sector_t sector, size_t entry_cnt) {
+  // IF SECTOR IS ROOT DIR SECTOR, PARENT DIR IS NULL
+  return inode_create (sector, SET_ENTRY_CNT * sizeof (struct dir_entry), true);
+}
+
+bool dir_create_new_dir (char *name, struct dir *parent){ // block_sector_t sector,
+  block_sector_t inode_sector = 0;
+  bool free_map_success = free_map_allocate(1, &inode_sector);
+  if (free_map_success == false){
+    printf("free map allocate failed\n");
+    return false;
+  }
+  bool inode_create_success = inode_create(inode_sector, SET_ENTRY_CNT * sizeof (struct dir_entry), true);
+  if (inode_create_success == false){
+    printf("inode create failed\n");
+    return false;
+  }
+  bool parent_dir_add_success = dir_add(parent, name, inode_sector);
+  if (parent_dir_add_success == false){
+    printf("add to parent dir failed\n");
+    return false;
+  }
+  // NEED TO UNCOMMENT
+  // if (!parent_dir_add_success && inode_sector != 0){
+  //   free_map_release(inode_sector, 1);
+  // }
+  
+  return true;
 }
 
 /** Opens and returns the directory for the given INODE, of which
@@ -124,8 +151,12 @@ dir_lookup (const struct dir *dir, const char *name,
   ASSERT (dir != NULL);
   ASSERT (name != NULL);
 
-  if (lookup (dir, name, &e, NULL))
+  // dir_print(dir);
+
+  if (lookup (dir, name, &e, NULL)){
+    // printf("LOOKUP FOUND\n");
     *inode = inode_open (e.inode_sector);
+  }
   else
     *inode = NULL;
 
@@ -149,12 +180,17 @@ dir_add (struct dir *dir, const char *name, block_sector_t inode_sector)
   ASSERT (name != NULL);
 
   /* Check NAME for validity. */
-  if (*name == '\0' || strlen (name) > NAME_MAX)
+  if (*name == '\0' || strlen (name) > NAME_MAX){
+    // printf("NAME IS EMPTY OR TOO LONG\n");
     return false;
+  }
 
   /* Check that NAME is not in use. */
-  if (lookup (dir, name, NULL, NULL))
+  if (lookup (dir, name, NULL, NULL)){
+    // printf("NAME ALREADY EXISTS\n");
     goto done;
+  }
+    
 
   /* Set OFS to offset of free slot.
      If there are no free slots, then it will be set to the
@@ -173,7 +209,8 @@ dir_add (struct dir *dir, const char *name, block_sector_t inode_sector)
   strlcpy (e.name, name, sizeof e.name);
   e.inode_sector = inode_sector;
   success = inode_write_at (dir->inode, &e, sizeof e, ofs) == sizeof e;
-
+  // printf("SUCCESS %d\n", success);
+  // printf("ADDED NAME %s WITH INODE SECTOR %d\n", name, inode_sector);
  done:
   return success;
 }
@@ -233,4 +270,95 @@ dir_readdir (struct dir *dir, char name[NAME_MAX + 1])
         } 
     }
   return false;
+}
+
+void dir_print(struct dir *dir){
+  char name[NAME_MAX+1];
+  printf("STARTING PRINTING DIR\n");
+  while (dir_readdir(dir, name)){
+    printf("dir: %s\n");
+  }
+  printf("ENDING PRINTING DIR\n");
+}
+
+void dir_print_root(){
+  struct dir *dir = dir_open_root();
+  char name[NAME_MAX+1];
+  printf("STARTING PRINTING DIR\n");
+  while (dir_readdir(dir, name)){
+    printf("dir: %s\n");
+  }
+  printf("ENDING PRINTING DIR\n");
+  dir_close(dir);
+}
+
+bool find_parent_inode(char *dir_name, char **name, struct inode **inode){
+  struct dir *curr_dir = dir_open_root();
+  struct inode *curr_dir_inode = NULL;
+  char *save_ptr;
+  char *token_cur = strtok_r(dir_name, "/", &save_ptr);
+  char *token_fut = strtok_r(NULL, "/", &save_ptr);
+  bool dir_lookup_success = true;
+  while (token_fut != NULL && dir_lookup_success){
+    // printf("token cur: %s\n", token_cur);
+    // dir_print(curr_dir);
+    dir_lookup_success = dir_lookup(curr_dir, token_cur, &curr_dir_inode);
+    dir_close(curr_dir);
+    curr_dir = dir_open(curr_dir_inode);
+    // printf("curr dir %p\n", curr_dir);
+    
+    token_cur = token_fut;
+    token_fut = strtok_r(NULL, "/", &save_ptr);
+  }
+  // printf("end of tokenizing\n");
+  if (dir_lookup_success == false){
+    // printf("dir look up failed\n");
+    return false;
+    // f->eax = false;
+    // break;
+  }
+  // dir_print(curr_dir);
+  *name = token_cur;
+  *inode = curr_dir_inode;
+  // printf("PARENT curr dir inode %p\n", curr_dir_inode);
+  return true;
+}
+
+bool dir_makedir(char *dir_name){
+  struct dir *curr_dir = dir_open_root();
+  // printf("ROOT dir %p\n", curr_dir);
+  struct inode *curr_dir_inode = NULL;
+  char *save_ptr;
+  char *token_cur = strtok_r(dir_name, "/", &save_ptr);
+  char *token_fut = strtok_r(NULL, "/", &save_ptr);
+  bool dir_lookup_success = true;
+  while (token_fut != NULL && dir_lookup_success){
+    // printf("token cur: %s\n", token_cur);
+    dir_lookup_success = dir_lookup(curr_dir, token_cur, &curr_dir_inode);
+    dir_close(curr_dir);
+    curr_dir = dir_open(curr_dir_inode);
+    // printf("curr dir %p\n", curr_dir);
+    
+    token_cur = token_fut;
+    token_fut = strtok_r(NULL, "/", &save_ptr);
+  }
+
+  // printf("end of tokenizing\n");
+  if (dir_lookup_success == false){
+    printf("dir look up failed\n");
+    return false;
+    // f->eax = false;
+    // break;
+  }
+
+  // printf("dir to add %s\n", token_cur);
+  // printf("PARENT curr dir inode %p\n", curr_dir_inode);
+  dir_create_new_dir(token_cur, curr_dir);
+  
+  // dir_print(curr_dir);
+  // dir_print_root();
+
+  dir_close(curr_dir);
+
+  return true;
 }
