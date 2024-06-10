@@ -9,8 +9,6 @@
 
 #define SET_ENTRY_CNT 16
 
-bool dir_create_test (block_sector_t sector, struct dir *parent);
-
 /** A directory. */
 struct dir 
   {
