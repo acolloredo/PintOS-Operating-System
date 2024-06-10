@@ -11,7 +11,8 @@
 #define INODE_MAGIC 0x494e4f44
 #define DIR_BLOCK_SECTORS 124
 #define INDIR_BLOCK_SECTORS 128
-#define DBL_INDIR_BLOCK_SECTORS (128 * 128)
+#define DBL_INDIR_BLOCK_SECTORS (INDIR_BLOCK_SECTORS * INDIR_BLOCK_SECTORS)
+#define ALL_BLOCK_SECTORS DIR_BLOCK_SECTORS + INDIR_BLOCK_SECTORS + DBL_INDIR_BLOCK_SECTORS
 
 /** Block of 128 pointers to blocks.
  *  Total of 128 blocks OR 64KB of data
@@ -427,6 +428,9 @@ inode_write_at (struct inode *inode, const void *buffer_, off_t size,
   if (inode->deny_write_cnt)
     return 0;
 
+  if (!inode_extend(inode, offset, size))
+    return 0;
+
   while (size > 0) 
     {
       /* Sector to write, starting byte offset within sector. */
@@ -477,6 +481,68 @@ inode_write_at (struct inode *inode, const void *buffer_, off_t size,
   free (bounce);
 
   return bytes_written;
+}
+
+bool inode_extend(struct inode *inode, off_t offset, size_t size) {
+  if (offset + size <= inode_length(inode))
+    return true;
+
+  else if (bytes_to_sectors(inode_length(inode)) == bytes_to_sectors(offset + size)) {
+    inode->data.length = inode_length(inode) + (offset - inode_length(inode)) + size;
+    block_write (fs_device, inode->sector, &inode->data);
+    return true;
+  }
+
+  size_t blocks_to_add = bytes_to_sectors(offset + size) - bytes_to_sectors(inode_length(inode));
+  size_t block_len = bytes_to_sectors(inode_length(inode));
+
+  size_t curr_block_index = block_len;
+
+  static char zeros[BLOCK_SECTOR_SIZE];
+
+  for (size_t i = 0; i < blocks_to_add; i++) {
+    if (curr_block_index < DIR_BLOCK_SECTORS) {
+        if (free_map_allocate(1, &inode->data.blocks[curr_block_index]))
+          block_write (fs_device, inode->data.blocks[curr_block_index], zeros);
+        else return false;
+    }
+
+    else if (curr_block_index < DIR_BLOCK_SECTORS + INDIR_BLOCK_SECTORS) {
+      struct indirect_block indir_block_struct;
+      block_read(fs_device, inode->data.indir_block, &indir_block_struct);
+
+      if (free_map_allocate(1, &indir_block_struct.blocks[curr_block_index - DIR_BLOCK_SECTORS]))
+        block_write (fs_device, indir_block_struct.blocks[curr_block_index - DIR_BLOCK_SECTORS], zeros);
+      else return false;
+
+      block_write (fs_device, inode->data.indir_block, &indir_block_struct);
+    }
+
+    else if (curr_block_index < ALL_BLOCK_SECTORS) {
+      struct dbl_indirect_block dbl_indir_block_struct;
+      block_read(fs_device, inode->data.dbl_indir_block, &dbl_indir_block_struct);
+
+      size_t blocks_into_dbl = curr_block_index - DIR_BLOCK_SECTORS - INDIR_BLOCK_SECTORS;
+      size_t indir_block_index = blocks_into_dbl / INDIR_BLOCK_SECTORS;
+      size_t offset_in_indir = indir_block_index != 0 ? blocks_into_dbl % (INDIR_BLOCK_SECTORS * indir_block_index) : blocks_into_dbl;
+
+      struct indirect_block indir_block_struct;
+      block_read(fs_device, dbl_indir_block_struct.indir_blocks[indir_block_index], &indir_block_struct);
+
+      if (free_map_allocate(1, &indir_block_struct.blocks[offset_in_indir]))
+        block_write(fs_device, indir_block_struct.blocks[offset_in_indir], zeros);
+      else return false;
+
+      block_write (fs_device, dbl_indir_block_struct.indir_blocks[indir_block_index], &indir_block_struct);
+      block_write (fs_device, inode->data.dbl_indir_block, &dbl_indir_block_struct);
+    }
+
+    curr_block_index++;
+  }
+
+  inode->data.length = inode_length(inode) + (offset - inode_length(inode)) + size;
+  block_write (fs_device, inode->sector, &inode->data);
+  return true;
 }
 
 /** Disables writes to INODE.

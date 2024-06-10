@@ -380,6 +380,23 @@ syscall_handler(struct intr_frame *f UNUSED)
 
       
       break;
+
+    case SYS_INUMBER:
+      thread = thread_current();
+
+      pop_gen(&f->esp, &fd, sizeof fd);
+      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
+      if (file_descrip_obj == NULL){
+        f->eax = -1;
+        break;
+      }
+      acquire_file_lock();
+      int inumber = file_get_inumber(file_descrip_obj->file_obj);
+      release_file_lock();
+      f->eax = inumber;
+
+      break;
+
     default:
       // printf("NOT A WRITE SYSCALL\n");
       call_exit();
@@ -402,6 +419,7 @@ struct file_descrip *find_file(struct list *list, int fd){
       output = curr_obj;
       break;
     }
+    curr = list_next(curr);
   }
   intr_set_level (old_level);
   return output;
