@@ -118,6 +118,11 @@ filesys_open (const char *name)
   bool find_parent_inode_result = find_parent_inode(name, &actual_file_name, &parent_inode);
   // printf("RESULT %d inode pointer %p actual file name %s\n", find_parent_inode_result, parent_inode, actual_file_name);
 
+  if (find_parent_inode_result == false){
+    printf("FIND PARENT INODE FAILED\n");
+    return NULL;
+  }
+
   // struct dir *dir = dir_open_root ();
   // struct inode *inode = NULL;
   struct dir *dir = NULL;

@@ -152,6 +152,8 @@ syscall_handler(struct intr_frame *f UNUSED)
   const char *file_name; 
   unsigned inital_size;
 
+  char *ch_dir_name;
+
   // const char *file;
 
   // Args and Returns for WAIT
@@ -167,8 +169,22 @@ syscall_handler(struct intr_frame *f UNUSED)
   // printf("HERE\n");
   switch (sys_call_num){
     case SYS_CHDIR:
-      printf("\nSYS CHDIR\n");
-      call_exit();
+      // printf("\nSYS CHDIR\n");
+      pop_gen(&f->esp, &ch_dir_name, sizeof ch_dir_name);
+      // printf("CHANGE DIR NAME %s\n", ch_dir_name);
+
+      if (strlen(ch_dir_name) == 0){
+        printf("DIR NAME IS EMPTY IN CHDIR\n");
+        f->eax = false;
+        call_exit();
+        break;
+      }
+
+      bool result_chdir = dir_chdir(ch_dir_name);
+      
+      f->eax = result_chdir;
+      // printf("end chdir\n");
+      // call_exit();
       break;
     case SYS_READDIR:
       printf("\nSYS READDIR");
@@ -176,10 +192,6 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
     case SYS_ISDIR:
       printf("\nSYS ISDIR\n");
-      call_exit();
-      break;
-    case SYS_INUMBER:
-      printf("\n SYS INUMBER\n"); 
       call_exit();
       break;
     case SYS_MKDIR:
@@ -317,6 +329,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
       if (strlen(file_name) == 0){
         f->eax = -1;
+        printf("EMPTY FILE NAME\n");
         break;
       }
       
@@ -347,6 +360,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       // printf("file descriptor %d\n", file_descrip_obj->fd);
       f->eax = file_descrip_obj->fd;
       free(copied_file_name);
+      // printf("END OPEN\n");
       break;
     case SYS_FILESIZE:
       

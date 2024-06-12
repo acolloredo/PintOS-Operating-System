@@ -6,6 +6,8 @@
 #include "filesys/inode.h"
 #include "threads/malloc.h"
 #include "filesys/free-map.h"
+#include "threads/thread.h"
+#include "list.h"
 
 #define SET_ENTRY_CNT 16
 
@@ -28,7 +30,7 @@ struct dir_entry
    given SECTOR.  Returns true if successful, false on failure. */
 bool dir_create (block_sector_t sector, size_t entry_cnt) {
   // IF SECTOR IS ROOT DIR SECTOR, PARENT DIR IS NULL
-  return inode_create (sector, SET_ENTRY_CNT * sizeof (struct dir_entry), true);
+  return inode_create (sector, 0, true);
 }
 
 bool dir_create_new_dir (char *name, struct dir *parent){ // block_sector_t sector,
@@ -38,7 +40,7 @@ bool dir_create_new_dir (char *name, struct dir *parent){ // block_sector_t sect
     printf("free map allocate failed\n");
     return false;
   }
-  bool inode_create_success = inode_create(inode_sector, SET_ENTRY_CNT * sizeof (struct dir_entry), true);
+  bool inode_create_success = inode_create(inode_sector, 0, true);
   if (inode_create_success == false){
     printf("inode create failed\n");
     return false;
@@ -293,8 +295,30 @@ void dir_print_root(){
 }
 
 bool find_parent_inode(char *dir_name, char **name, struct inode **inode){
-  struct dir *curr_dir = dir_open_root();
+  // CHANGE THIS
+  struct dir *curr_dir;
+
+  // print_cwd_list();
+  // printf("DIR NAME %s\n", dir_name);
+  
+  struct thread *curr_thread = thread_current();
   struct inode *curr_dir_inode = NULL;
+  // print_cwd_list();
+  if (list_size(&curr_thread->curr_work_dir_list) == 0){
+    curr_dir_inode = inode_open(ROOT_DIR_SECTOR);
+    curr_dir = dir_open(curr_dir_inode);
+  } else {
+    struct list_elem *top_cwd_elem = list_rbegin(&curr_thread->curr_work_dir_list);
+    struct curr_work_dir *top_cwd = list_entry(top_cwd_elem, struct curr_work_dir, list_elem);
+    // printf("top cwd sector %d\n", top_cwd->dir_sector);
+    curr_dir_inode = inode_open(top_cwd->dir_sector);
+    curr_dir = dir_open(curr_dir_inode);
+    // printf("CURR_DIR POINTER %p\n", curr_dir);
+  }
+  
+  // printf("list size %d\n", list_size(&curr_thread->curr_work_dir_list));
+
+  
   char *save_ptr;
   char *token_cur = strtok_r(dir_name, "/", &save_ptr);
   char *token_fut = strtok_r(NULL, "/", &save_ptr);
@@ -312,7 +336,7 @@ bool find_parent_inode(char *dir_name, char **name, struct inode **inode){
   }
   // printf("end of tokenizing\n");
   if (dir_lookup_success == false){
-    // printf("dir look up failed\n");
+    printf("dir look up failed\n");
     return false;
     // f->eax = false;
     // break;
@@ -361,4 +385,66 @@ bool dir_makedir(char *dir_name){
   dir_close(curr_dir);
 
   return true;
+}
+
+bool dir_chdir(char *ch_dir_name){
+  // get the dir object of the cwd
+  /*
+  go through the ch_dir_name
+  for every token:
+    check if that token is in the curr directory, if so change the curr directory to that 
+      add this new inode sector to the cwd list
+    if its not,
+      return false and print it (ISSUE, IF A PART OF THE CH_DIR IS VALID THEN IT WILL BE THE NEW CWD)
+    if its .., print it and return false
+  */
+  struct thread *curr_thread = thread_current();
+  struct list_elem *top_cwd_elem = list_rbegin(&curr_thread->curr_work_dir_list);
+  struct curr_work_dir *top_cwd = list_entry(top_cwd_elem, struct curr_work_dir, list_elem);
+  struct dir *curr_dir = dir_open(inode_open(top_cwd->dir_sector));
+  // printf("root sector %d top_cwd directory sector %d\n", ROOT_DIR_SECTOR, top_cwd->dir_sector);
+
+  struct inode *curr_dir_inode = NULL;
+  char *save_ptr;
+  char *token_cur = strtok_r(ch_dir_name, "/", &save_ptr);
+  // char *token_fut = strtok_r(NULL, "/", &save_ptr);
+  bool dir_lookup_success = true;
+  while (token_cur != NULL && dir_lookup_success){
+    // printf("token cur: %s\n", token_cur);
+    dir_lookup_success = dir_lookup(curr_dir, token_cur, &curr_dir_inode);
+    dir_close(curr_dir);
+
+    if (dir_lookup_success == false){
+      printf("COULDN'T FIND DIR IN CHDIR\n");
+      return false;
+    }
+    
+    // add the curr dir inode to the cwd list
+    struct curr_work_dir *new_cwd = malloc(sizeof *new_cwd);
+    new_cwd->dir_sector = inode_get_inumber(curr_dir_inode);
+    list_push_back(&curr_thread->curr_work_dir_list, &new_cwd->list_elem);
+
+    curr_dir = dir_open(curr_dir_inode);
+    // printf("curr dir %p\n", curr_dir);
+    
+    // token_cur = token_fut;
+    // token_fut = strtok_r(NULL, "/", &save_ptr);
+    token_cur = strtok_r(NULL, "/", &save_ptr);
+  }
+
+  // print_cwd_list();
+  dir_close(curr_dir);
+  return true;
+}
+
+void print_cwd_list(){
+  struct thread *curr_thread = thread_current();
+
+  struct list_elem *elem;
+  printf("START CWD LIST\n");
+  for (elem = list_begin(&curr_thread->curr_work_dir_list); elem != list_end(&curr_thread->curr_work_dir_list); elem = list_next(elem)){
+    struct curr_work_dir *cwd = list_entry(elem, struct curr_work_dir, list_elem);
+    printf("cwd sector %d\n", cwd->dir_sector);
+  }
+  printf("END CWD LIST\n");
 }
