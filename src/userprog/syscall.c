@@ -177,7 +177,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       // printf("CHANGE DIR NAME %s\n", ch_dir_name);
 
       if (strlen(ch_dir_name) == 0){
-        printf("DIR NAME IS EMPTY IN CHDIR\n");
+        // printf("DIR NAME IS EMPTY IN CHDIR\n");
         f->eax = false;
         call_exit();
         break;
@@ -362,8 +362,6 @@ syscall_handler(struct intr_frame *f UNUSED)
       bool create_output = filesys_create(copied_file_name_create, inital_size);
       release_file_lock();
       f->eax = create_output;
-      // printf("create output %d\n", create_output);
-      // dir_print_root();
 
       free(copied_file_name_create);
       break;
@@ -377,7 +375,6 @@ syscall_handler(struct intr_frame *f UNUSED)
   
       break;
     case SYS_OPEN:
-      // printf("\nSYS OPEN\n");
       thread = thread_current();
 
       pop_gen(&f->esp, &file_name, sizeof file_name);
@@ -385,17 +382,12 @@ syscall_handler(struct intr_frame *f UNUSED)
 
       if (strlen(file_name) == 0){
         f->eax = -1;
-        printf("EMPTY FILE NAME\n");
         break;
       }
       
-      // printf("file name %s\n", file_name);
-      // printf("file name length %d\n", strlen(file_name));
       int file_name_length = strlen(file_name)+1;
       char *copied_file_name = malloc(sizeof(char *)*file_name_length);
       strlcpy(copied_file_name, file_name, file_name_length);
-      // printf("COPIED FILE NAME %s\n", copied_file_name);
-      // printf("copied file name length %d\n", strlen(copied_file_name));
 
       acquire_file_lock();
       struct file *file_obj = filesys_open(copied_file_name);
@@ -413,10 +405,8 @@ syscall_handler(struct intr_frame *f UNUSED)
       enum intr_level old_level_open = intr_disable();
       list_push_back(&thread->file_descrip_list, &file_descrip_obj->list_elem);
       intr_set_level (old_level_open);
-      // printf("file descriptor %d\n", file_descrip_obj->fd);
       f->eax = file_descrip_obj->fd;
       free(copied_file_name);
-      // printf("END OPEN\n");
       break;
     case SYS_FILESIZE:
       
@@ -441,14 +431,12 @@ syscall_handler(struct intr_frame *f UNUSED)
       thread = thread_current();
 
       pop_gen(&f->esp, &fd, sizeof fd);
-      // pop_gen(&f->esp, &buffer_p, size);
       pop_gen(&f->esp, &buffer_p, sizeof buffer_p);
       pop_gen(&f->esp, &size, sizeof size);
-      // verify_mem(&fd);
-      // verify_mem(&size);
+
       verify_buffer(buffer_p, size); 
 
-      // thread = thread_current();
+
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
 
       if (file_descrip_obj == NULL){
@@ -496,11 +484,9 @@ syscall_handler(struct intr_frame *f UNUSED)
       
       break;
     case SYS_CLOSE:
-      // printf("\nSYS CLOSE\n");
       thread = thread_current();
 
       pop_gen(&f->esp, &fd, sizeof fd);
-      // printf("file descriptor %d\n", fd);
       file_descrip_obj = find_file(&thread->file_descrip_list, fd);
       if (file_descrip_obj == NULL){
         call_exit();
@@ -533,15 +519,10 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
 
     default:
-      printf("NOT A WRITE SYSCALL\n");
+      printf("NOT A VALID SYSCALL\n");
       call_exit();
       break;
   }
-
-  // printf("FLOAT OUT %d\n", float_out);
-
-  // printf("system call!\n");
-  // thread_exit();
 }
 
 struct file_descrip *find_file(struct list *list, int fd){

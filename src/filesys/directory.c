@@ -426,7 +426,6 @@ bool dir_chdir(char *ch_dir_name){
     dir_close(curr_dir);
 
     if (dir_lookup_success == false){
-      printf("COULDN'T FIND DIR IN CHDIR\n");
       return false;
     }
     
@@ -436,10 +435,7 @@ bool dir_chdir(char *ch_dir_name){
     list_push_back(&curr_thread->curr_work_dir_list, &new_cwd->list_elem);
 
     curr_dir = dir_open(curr_dir_inode);
-    // printf("curr dir %p\n", curr_dir);
-    
-    // token_cur = token_fut;
-    // token_fut = strtok_r(NULL, "/", &save_ptr);
+
     token_cur = strtok_r(NULL, "/", &save_ptr);
   }
 

@@ -27,7 +27,7 @@ file_open (struct inode *inode)
     }
   else
     {
-      printf("file open FILE POINTER AND INODE IS NULL\n");
+      // printf("file open FILE POINTER AND INODE IS NULL\n");
       inode_close (inode);
       free (file);
       return NULL; 

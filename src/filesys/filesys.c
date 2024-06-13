@@ -119,7 +119,7 @@ filesys_open (const char *name)
   // printf("RESULT %d inode pointer %p actual file name %s\n", find_parent_inode_result, parent_inode, actual_file_name);
 
   if (find_parent_inode_result == false){
-    printf("FIND PARENT INODE FAILED\n");
+    // printf("FIND PARENT INODE FAILED\n");
     return NULL;
   }
   // THIS IS IF YOU ARE BEING PASSED /, WHICH MEANS IT WANTS YOU TO OPEN THE ROOT DIR
