@@ -86,14 +86,17 @@ start_process(void *file_name_)
   struct thread *parent_thread = get_thread_from_tid(current_thread->parent_tid);
   // printf("PARENT thread name %s\n",parent_thread->name);
 
+  // printf("HERE HERE HERE\n");
+  struct curr_work_dir *root_dir = malloc(sizeof(struct curr_work_dir));
+  root_dir->dir_sector = ROOT_DIR_SECTOR;
+  list_push_back(&current_thread->curr_work_dir_list, &root_dir->list_elem);
+
   /* If load failed, quit. */
   palloc_free_page(file_name);
   if (!success)
     thread_exit();
 
-  struct curr_work_dir *root_dir = malloc(sizeof(struct curr_work_dir));
-  root_dir->dir_sector = ROOT_DIR_SECTOR;
-  list_push_back(&current_thread->curr_work_dir_list, &root_dir->list_elem);
+  
 
   sema_up(&parent_thread->child_init_semaphore);
 

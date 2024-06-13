@@ -21,5 +21,6 @@ void inode_allow_write (struct inode *);
 off_t inode_length (const struct inode *);
 void inode_close_blocks(struct inode *);
 bool inode_extend(struct inode *, off_t offset, size_t size);
+bool inode_is_dir(struct inode *inode);
 
 #endif /**< filesys/inode.h */

@@ -28,8 +28,10 @@ bool dir_add (struct dir *, const char *name, block_sector_t);
 bool dir_remove (struct dir *, const char *name);
 bool dir_readdir (struct dir *, char name[NAME_MAX + 1]);
 bool dir_makedir(char *dir_name);
+bool dir_chdir(char *ch_dir_name);
 void dir_print_root(void);
 void dir_print(struct dir *dir);
 bool find_parent_inode(char *dir_name, char **name, struct inode **inode);
+bool dir_readdir_syscall(struct inode *inode, char name[NAME_MAX+1]);
 
 #endif /**< filesys/directory.h */
