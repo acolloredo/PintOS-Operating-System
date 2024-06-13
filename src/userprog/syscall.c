@@ -16,6 +16,7 @@
 #include "userprog/file_lock.h"
 #include "threads/malloc.h"
 #include "filesys/directory.h"
+#include "filesys/inode.h"
 
 static void syscall_handler(struct intr_frame *);
 bool is_mem_safe(const void *vaddr);
@@ -154,6 +155,8 @@ syscall_handler(struct intr_frame *f UNUSED)
 
   char *ch_dir_name;
 
+  char *readdir_name;
+
   // const char *file;
 
   // Args and Returns for WAIT
@@ -187,12 +190,60 @@ syscall_handler(struct intr_frame *f UNUSED)
       // call_exit();
       break;
     case SYS_READDIR:
-      printf("\nSYS READDIR");
-      call_exit();
+      // printf("\nSYS READDIR\n");
+
+      pop_gen(&f->esp, &fd, sizeof fd);
+      pop_gen(&f->esp, &readdir_name, sizeof readdir_name);
+      // printf("FD %d\n", fd);
+      
+      if (fd == 0 || fd == 1){
+        printf("sys readdir: fd is 0 or 1\n");
+        call_exit();
+        break;
+      }
+      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
+      if (file_descrip_obj == NULL){
+        // call_exit();
+        f->eax = false;
+        break;
+      }
+      if (inode_is_dir(file_get_inode(file_descrip_obj->file_obj)) == false){
+        // printf("syscall write WRITING TO DIR, RETURN -1\n");
+        f->eax = false;
+        break;
+      }
+
+      // char name[NAME_MAX+1];
+      bool result_readdir = dir_readdir_syscall(file_get_inode(file_descrip_obj->file_obj), readdir_name);
+      // dir_readdir();
+      f->eax = result_readdir;
+      // printf("end of readdir\n");
+      // call_exit();
       break;
     case SYS_ISDIR:
-      printf("\nSYS ISDIR\n");
-      call_exit();
+      // printf("\nSYS ISDIR\n");
+
+      pop_gen(&f->esp, &fd, sizeof fd);
+      if (fd == 0 || fd == 1){
+        printf("sys readdir: fd is 0 or 1\n");
+        call_exit();
+        break;
+      }
+      file_descrip_obj = find_file(&thread->file_descrip_list, fd);
+      if (file_descrip_obj == NULL){
+        // call_exit();
+        f->eax = false;
+        break;
+      }
+      bool result_isdir = inode_is_dir(file_get_inode(file_descrip_obj->file_obj));
+      f->eax = result_isdir;
+      // if (inode_is_dir(file_get_inode(file_descrip_obj->file_obj)) == false){
+      //   // printf("syscall write WRITING TO DIR, RETURN -1\n");
+      //   f->eax = false;
+      //   break;
+      // }
+
+      // call_exit();
       break;
     case SYS_MKDIR:
       // printf("\nSYS_MKDIR START\n");
@@ -268,6 +319,11 @@ syscall_handler(struct intr_frame *f UNUSED)
           f->eax = -1;
           break;
         }
+        if (inode_is_dir(file_get_inode(file_descrip_obj->file_obj))){
+          // printf("syscall write WRITING TO DIR, RETURN -1\n");
+          f->eax = -1;
+          break;
+        }
         acquire_file_lock();
         bytes_written = file_write(file_descrip_obj->file_obj, buffer_p, size);
         release_file_lock();
@@ -318,7 +374,7 @@ syscall_handler(struct intr_frame *f UNUSED)
       bool remove_output = filesys_remove(file_name);
       release_file_lock();
       f->eax = remove_output;
-      // remove(file);
+  
       break;
     case SYS_OPEN:
       // printf("\nSYS OPEN\n");

@@ -32,5 +32,6 @@ bool dir_chdir(char *ch_dir_name);
 void dir_print_root(void);
 void dir_print(struct dir *dir);
 bool find_parent_inode(char *dir_name, char **name, struct inode **inode);
+bool dir_readdir_syscall(struct inode *inode, char name[NAME_MAX+1]);
 
 #endif /**< filesys/directory.h */

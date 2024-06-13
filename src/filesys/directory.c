@@ -274,6 +274,17 @@ dir_readdir (struct dir *dir, char name[NAME_MAX + 1])
   return false;
 }
 
+bool dir_readdir_syscall(struct inode *inode, char name[NAME_MAX+1]){
+  struct dir *dir = dir_open(inode);
+  if (dir == NULL){
+    printf("dir_readdir_syscall: dir is null\n");
+    call_exit();
+  }
+  bool result = dir_readdir(dir, name);
+  dir_close(dir);
+  return result;
+}
+
 void dir_print(struct dir *dir){
   char name[NAME_MAX+1];
   printf("STARTING PRINTING DIR\n");
